@@ -106,7 +106,23 @@ prête mais **désactivée** (WhatsApp : désactivé, non implémenté).
 - **Sauvegarde :** `scripts/backup-postgres.sh [dossier]` ; `scripts/verify-restore.sh` prouve qu'une restauration fonctionne (base jetable, comparaison des volumes). Voir `docs/DEPLOYMENT.md` §4.
 - **Résultats des audits** (Lighthouse, ZAP, dépendances) : `docs/PRODUCTION-CHECKLIST.md`.
 
-## Développement local (sans conteneur pour l'API et le web)
+## Développement local sans Docker (Windows)
+
+Il faut PostgreSQL avec **PostGIS** installé sur le PC, le SDK .NET 10 et Node.js.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup-local.ps1   # une fois : crée la base et les réglages privés de ce PC
+.\start-local.cmd                                                   # lance l'API et le site
+```
+
+- Les photos vont dans `%LOCALAPPDATA%\KekeBeauty\files` (`Storage:Provider=Disk`), les e-mails s'affichent dans la fenêtre de l'API.
+- Visual Studio (F5) utilise les mêmes réglages.
+- Si l'installation de PostgreSQL échoue avec « le nom de la locale contient des caractères non ASCII » (région Windows « Côte d'Ivoire »),
+  créer les données avec `initdb --locale=C --locale-provider=icu --icu-locale=fr`.
+- Les notifications push et l'installation sur un téléphone demandent la version de production du site (Docker ou hébergement).
+- Les tests d'intégration (Testcontainers) et de bout en bout ont toujours besoin de Docker.
+
+## Développement local (base et stockage dans Docker, API et web sans conteneur)
 
 ```bash
 sh scripts/init-env.sh                       # une fois : génère les secrets dans .env
@@ -145,7 +161,7 @@ Ouvrir `KekeBeauty.sln` (racine) : il regroupe l'API, le SharedKernel, l'Infrast
 et le frontend Angular (projet JavaScript `keke-beauty-web.esproj`, Visual Studio 2022 17.8+ avec la charge de travail Node.js).
 
 - Lancer `npm ci` une fois dans `src/frontend/keke-beauty-web` (l'installation npm n'est pas automatique au build).
-- Démarrage multiple : définir `KekeBeauty.Api` (profil http, port 8080 via `--urls` si besoin) **et** `keke-beauty-web` comme projets de démarrage.
+- Démarrage multiple : définir `KekeBeauty.Api` (profil http, port 8080) **et** `keke-beauty-web` comme projets de démarrage.
 
 ## Structure
 

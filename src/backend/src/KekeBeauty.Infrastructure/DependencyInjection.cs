@@ -52,9 +52,14 @@ public static class DependencyInjection
         services.AddScoped<EstablishmentQueries>();
 
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
-        if (string.Equals(configuration[$"{StorageOptions.SectionName}:Provider"], "Memory", StringComparison.OrdinalIgnoreCase))
+        var storageProvider = configuration[$"{StorageOptions.SectionName}:Provider"];
+        if (string.Equals(storageProvider, "Memory", StringComparison.OrdinalIgnoreCase))
         {
             services.AddSingleton<IFileStorage, InMemoryFileStorage>();
+        }
+        else if (string.Equals(storageProvider, "Disk", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IFileStorage, DiskFileStorage>();
         }
         else
         {
