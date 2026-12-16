@@ -152,9 +152,12 @@ const ROLE_LABELS: Record<string, string> = {
             @for (role of me.roles; track role) {
               <span class="chip">{{ roleLabel(role) }}</span>
             }
-            <span class="chip"
-              ><svg lucideShieldCheck aria-hidden="true"></svg>Double authentification activée</span
-            >
+            @if (me.twoFactorEnabled) {
+              <span class="chip"
+                ><svg lucideShieldCheck aria-hidden="true"></svg>Double authentification
+                activée</span
+              >
+            }
           </div>
         </header>
 

@@ -34,7 +34,7 @@ Les migrations et le seed (Côte d'Ivoire, communes d'Abidjan, 7 catégories) s'
 
 ## Authentification (lot 1)
 
-Connexion par **e-mail + mot de passe**, avec **Google Authenticator (TOTP) obligatoire pour les professionnels, employés et administrateurs**, facultatif pour les clients ; connexion Google
+Connexion par **e-mail + mot de passe**, avec **Google Authenticator (TOTP) obligatoire pour les professionnels, employés et administrateurs** (pas encore proposé aux clients) ; connexion Google
 prête mais **désactivée** (WhatsApp : désactivé, non implémenté).
 
 - **Premier compte :** `/inscription` → le compte est actif tout de suite, sans e-mail de confirmation.

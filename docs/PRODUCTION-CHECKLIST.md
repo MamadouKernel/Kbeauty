@@ -4,7 +4,7 @@ Légende : ✅ fait dans le code · 🔧 à faire par l'exploitant avant l'ouver
 
 ## Bloquants avant l'ouverture au public
 
-- 🔧 **E-mail** : configurer `Email__Smtp__*` avec votre relais (SendGrid, Brevo, Mailgun, serveur de l'hébergeur…) et un expéditeur dont le domaine a SPF, DKIM et DMARC. Sans relais, personne ne reçoit le lien de confirmation : l'inscription est impossible. Le sender (MailKit) est vérifié contre un relais de test local (Mailpit), pas contre un fournisseur réel.
+- 🔧 **E-mail** : configurer `Email__Smtp__*` avec votre relais (SendGrid, Brevo, Mailgun, serveur de l'hébergeur…) et un expéditeur dont le domaine a SPF, DKIM et DMARC. Sans relais, l'inscription et la connexion marchent (aucune confirmation n'est demandée), mais « Mot de passe oublié », les rappels et les autres e-mails ne partent pas. Le sender (MailKit) est vérifié contre un relais de test local (Mailpit), pas contre un fournisseur réel.
 - 🔧 **Paiement (WiniPayer)** : le parcours d'abonnement a été joué de bout en bout sur le **bac à sable** (20/10/2026). Reste à : passer le compte marchand en **PROD** (documents demandés par WiniPayer ; le compte TEST est supprimé après 30 jours), utiliser les jetons PROD (`Payments__Provider=Winipay`, `Payments__Winipay__Env=prod`), exposer l'API sur un **domaine stable en HTTPS**, puis **jouer un paiement réel de petit montant** et rejouer le parcours de DEPLOYMENT.md §7. Voir la section « Paiement WiniPayer » ci-dessous.
 - 🔧 **SMS** : le client **LeTexto** est écrit mais **mis en commentaire** (config retirée de `docker-compose.yml` et `.env.example` le 22/10/2026) et n'a jamais envoyé de message réel ; sans lui les SMS sont seulement journalisés et les clients ne reçoivent que les notifications dans l'application. Activer LeTexto (DEPLOYMENT.md §9) et valider un envoi réel, ou brancher un autre fournisseur derrière `ISmsSender`.
 - 🔧 **Textes légaux** : faire relire par un conseil juridique les pages `/cgu` et `/confidentialite` (textes de départ), les compléter avec la raison sociale, l'adresse et le contact du responsable du traitement, et **déclarer les traitements à l'ARTCI**.
@@ -47,7 +47,7 @@ Légende : ✅ fait dans le code · 🔧 à faire par l'exploitant avant l'ouver
 
 - ✅ HTTPS bout en bout : HSTS posé par nginx et par l'API dès que la requête est en HTTPS (🔧 TLS à fournir devant `web`).
 - ✅ En-têtes : CSP stricte, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP ; `Cache-Control: no-store` sur l'API.
-- ✅ Double authentification obligatoire, verrouillage, sessions révocables, cookie de rafraîchissement httpOnly.
+- ✅ Double authentification obligatoire pour les professionnels, employés et administrateurs (pas encore proposée aux clients), verrouillage, sessions révocables, cookie de rafraîchissement httpOnly.
 - ✅ **Second facteur verrouillé par compte** : 5 mauvais codes le verrouillent 15 minutes, doublé à chaque récidive jusqu'à 24 h (`Auth__TotpMaxLockoutHours`) ; les mots de passe courants sont refusés ; hachage PBKDF2 à 210 000 itérations.
 - ✅ **Images maintenues et scannées** (Trivy) : API, site (nginx sans privilèges), Redis, MinIO sans vulnérabilité élevée ou critique ; PostGIS 25 avec correctif (utilitaire `gosu`). 🔧 En production : PostgreSQL et stockage S3 gérés, images épinglées par empreinte, `Dependabot` activé sur le dépôt, rescan à chaque mise à jour.
 - 🔧 **Rotation des clés** (jetons de session, clé de chiffrement du keystore) : écrire et tester la procédure ; **alertes** sur les verrouillages 2FA, les connexions en rafale et les montants refusés (voir `docs/ASVS-L2.md`).
@@ -95,5 +95,5 @@ Légende : ✅ fait dans le code · 🔧 à faire par l'exploitant avant l'ouver
 - ✅ Scripts `scripts/backup-postgres.sh` (sauvegarde compressée vérifiée) et `scripts/verify-restore.sh` (restaure dans une base jetable et compare les volumes de toutes les tables) ; essayés sur la base de développement : 39 tables identiques après restauration, extension PostGIS comprise.
 - 🔧 Planifier la sauvegarde quotidienne, **activer l'archivage WAL pour la restauration à un instant donné (PITR)** et rejouer `verify-restore.sh` régulièrement ; versionnement du bucket `private-kyc`.
 - 🔧 Supervision et alertes (disponibilité, erreurs 5xx, échecs de paiement, tâches de fond).
-- ⚠️ Pas de traces OpenTelemetry ni de backplane Redis pour SignalR (voir DEPLOYMENT.md §5).
-- ⚠️ Pas de tests de bout en bout Playwright : les parcours critiques sont couverts par les tests d'intégration et la vérification manuelle dans le navigateur.
+- ✅ Traces OpenTelemetry et backplane Redis pour SignalR (voir DEPLOYMENT.md §5).
+- ✅ Tests de bout en bout Playwright (`e2e/`), à lancer contre la pile Docker : voir `e2e/README.md`.

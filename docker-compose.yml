@@ -19,7 +19,8 @@ services:
     volumes:
       - pgdata_d13:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U keke -d kekebeauty"]
+      # Over TCP: during the very first start a temporary server answers on the local socket only, then restarts.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U keke -d kekebeauty"]
       interval: 5s
       timeout: 3s
       retries: 20

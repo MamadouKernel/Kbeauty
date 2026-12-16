@@ -329,7 +329,7 @@
 
 .menu__item--accent {
   border: 1px solid var(--kb-primary-100);
-  background: linear-gradient(135deg, var(--kb-primary-50), #fff);
+  background: linear-gradient(135deg, var(--kb-primary-50), var(--kb-card));
 }
 
 .menu__item--danger {

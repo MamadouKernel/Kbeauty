@@ -1,6 +1,7 @@
 import { APIRequestContext, Page, expect, test } from "@playwright/test";
 import { Account, Salon, createAccount, createSalon } from "../helpers/api";
-import { expectNoHorizontalScroll, signIn } from "../helpers/ui";
+import { sql } from "../helpers/env";
+import { expectNoHorizontalScroll, pickFirstSlot, signIn } from "../helpers/ui";
 
 let request: APIRequestContext;
 let admin: Account;
@@ -179,6 +180,76 @@ test.describe("Beyond V1 (lot 7)", () => {
     await expect(
       clientPage.locator(".gift").filter({ hasText: code }),
     ).toContainText("15");
+  });
+
+  test("a client books with her loyalty reward and a gift card, and gets both back when she cancels", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const client = await createAccount(request, "Client");
+    const pro = `/api/v1/pro/establishments/${salon.id}`;
+    const program = await request.put(`${pro}/loyalty`, {
+      headers: salon.owner.auth,
+      data: {
+        isActive: true,
+        pointsPer1000: 10,
+        rewardThreshold: 100,
+        rewardDescription: "Une remise sur votre visite",
+        rewardAmount: 2000,
+      },
+    });
+    expect(program.ok(), await program.text()).toBeTruthy();
+    const issued = await request.post(`${pro}/gift-cards`, {
+      headers: salon.owner.auth,
+      data: { amount: 5000, recipientName: "Aya" },
+    });
+    expect(issued.ok(), await issued.text()).toBeTruthy();
+    const { code } = (await issued.json()) as { code: string };
+    // Points are earned by finished visits only: no API gives them away.
+    sql(
+      `INSERT INTO scheduling.loyalty_transactions (id, establishment_id, client_user_id, kind, points, created_at) VALUES (gen_random_uuid(), '${salon.id}', '${client.userId}', 'Earn', 120, now())`,
+    );
+
+    await signIn(page, client);
+    await page.goto(`/etablissements/${salon.slug}/reserver`);
+    await page.getByRole("checkbox", { name: /Coupe longue/ }).check();
+    await pickFirstSlot(page);
+    await page.getByLabel(/Votre téléphone/).fill("07 00 00 12 34");
+    await page.getByLabel(/Utiliser ma récompense fidélité/).check();
+    await page.getByLabel(/Code d’une carte cadeau/).fill(code.toLowerCase());
+    await page.getByRole("button", { name: "Appliquer" }).click();
+
+    // 10 000 F, less the 2 000 F reward, less the 5 000 F card.
+    await expect(page.locator("dd.due")).toHaveText(/^3\s000/);
+    await expectNoHorizontalScroll(page);
+    await page
+      .getByRole("button", { name: /Confirmer|Envoyer ma demande/ })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: /Rendez-vous confirmé|Demande envoyée/ }),
+    ).toBeVisible();
+
+    const balance = async () => {
+      const cards = await request.get("/api/v1/me/gift-cards", {
+        headers: client.auth,
+      });
+      return ((await cards.json()) as { code: string; balance: number }[]).find(
+        (c) => c.code === code,
+      )?.balance;
+    };
+    const points = () =>
+      sql(
+        `SELECT sum(points) FROM scheduling.loyalty_transactions WHERE client_user_id = '${client.userId}'`,
+      );
+    expect(await balance()).toBe(0);
+    expect(points()).toBe("20");
+
+    await page.goto("/compte/rendez-vous");
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "Annuler le rendez-vous" }).click();
+    await expect(page.getByText("Annulé par vous").first()).toBeVisible();
+    expect(await balance()).toBe(5000);
+    expect(points()).toBe("120");
   });
 
   test("a client asks for a group and accepts nothing until the establishment sends a quote", async ({

@@ -5,6 +5,22 @@ import { freshCode } from '../helpers/totp';
 import { signIn } from '../helpers/ui';
 
 test.describe('Accounts', () => {
+  test('a client registers and lands in her account at once', async ({ page }) => {
+    await page.goto('/inscription');
+    await page.getByLabel('Prénom').fill('Awa');
+    await page.getByLabel('Nom', { exact: true }).fill('Koné');
+    await page.getByLabel('Adresse e-mail').fill(uniqueEmail('cliente'));
+    await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD);
+    await page.getByLabel('Confirmer le mot de passe').fill(PASSWORD);
+    await page.getByLabel(/J’accepte les/).check();
+    await page.getByRole('button', { name: 'Créer mon compte' }).click();
+
+    await expect(page).toHaveURL(/\/compte$/);
+    await expect(page.getByRole('heading', { name: 'Bonjour Awa' })).toBeVisible();
+    // She has no second factor: the page must not claim otherwise.
+    await expect(page.getByText('Double authentification activée')).toHaveCount(0);
+  });
+
   test('a partner registers, enrols Google Authenticator and signs in again', async ({
     page,
     browser,

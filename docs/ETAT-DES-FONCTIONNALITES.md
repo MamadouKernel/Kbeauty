@@ -7,7 +7,7 @@ Tests : 223 unitaires + 197 d'intégration (PostgreSQL et Redis réels via Testc
 
 ## Écarts assumés par rapport au cahier des charges
 
-- **Connexion** : e-mail + mot de passe (au lieu du téléphone + OTP SMS), sans e-mail de confirmation, sur votre décision ; double authentification TOTP obligatoire pour les professionnels, employés et administrateurs, facultative pour les clients ; connexion Google optionnelle ; connexion par code WhatsApp prête mais ⏸.
+- **Connexion** : e-mail + mot de passe (au lieu du téléphone + OTP SMS), sans e-mail de confirmation, sur votre décision ; double authentification TOTP obligatoire pour les professionnels, employés et administrateurs, pas encore proposée aux clients ; connexion Google optionnelle ; connexion par code WhatsApp prête mais ⏸.
 - **« Durée des OTP »** : interprétée comme la **durée de session** (déconnexion après inactivité, 60 minutes, réglable par l'admin).
 - **Tâches planifiées** : services d'arrière-plan .NET au lieu de Hangfire.
 - **PDF des factures** : écrivain PDF maison (QuestPDF et ImageSharp écartés pour leur licence) ; SkiaSharp pour les images.
@@ -17,7 +17,7 @@ Tests : 223 unitaires + 197 d'intégration (PostgreSQL et Redis réels via Testc
 
 | Exigence | État | Remarque |
 |---|---|---|
-| AUTH-01 Inscription / connexion | ✅ | Compte actif dès l'inscription. E-mail + mot de passe, + TOTP sauf pour les clients qui ne l'ont pas activé (et connexion Google quand activée), avec option **« Se souvenir de cet appareil pendant 30 jours »** (cookie `kb_td` HttpOnly) permettant d'éviter la saisie du code 2FA sur un appareil de confiance, et liste/révocation des appareils de confiance depuis « Mon compte » |
+| AUTH-01 Inscription / connexion | ✅ | Compte actif dès l'inscription. E-mail + mot de passe, + TOTP pour les professionnels, employés et administrateurs (aucun écran ne permet encore à un client de l'activer) (et connexion Google quand activée), avec option **« Se souvenir de cet appareil pendant 30 jours »** (cookie `kb_td` HttpOnly) permettant d'éviter la saisie du code 2FA sur un appareil de confiance, et liste/révocation des appareils de confiance depuis « Mon compte » |
 | AUTH-01 bis Connexion / liaison WhatsApp | ⏸ | Connexion par code OTP WhatsApp sur `/connexion` (quand `Auth:WhatsApp:Enabled=true`) et liaison du numéro depuis « Mon compte » ; **aucun fournisseur WhatsApp Business n'est branché** en production : les messages vont au journal |
 | AUTH-02 Comptes admin et rôles fins | ✅ | SuperAdmin créé au démarrage ; attribution, modification et révocation des rôles administrateurs fins (`Admin`, `AdminKyc`, `AdminSupport`, `AdminAccountant`) par un SuperAdmin dans `/admin/administrateurs`, avec filtrage des écrans et politiques d'autorisation par périmètre |
 | AUTH-03 Sessions et inactivité | ✅ | Liste, révocation, suspension ; **déconnexion après inactivité réglable** (60 min par défaut), côté serveur et dans l'application, avec **bannière d'avertissement 60 secondes avant expiration** et bouton « Rester connecté(e) » |
@@ -103,7 +103,7 @@ Tests : 223 unitaires + 197 d'intégration (PostgreSQL et Redis réels via Testc
 | Réservation de groupe | ✅ | Demande (événement, date, 2 à 50 personnes, prestations, téléphone) ; l'établissement accepte avec un devis ou décline, la cliente est prévenue (et par SMS si activé) ; annulation par la cliente ; 5 demandes en attente au plus |
 | Recommandations « près de chez vous » | ✅ | Section de l'accueil : distance (rayon 15 km), note et catégories déjà fréquentées, avec la raison affichée ; lieux déjà visités écartés ; sans position, les mieux notés |
 | Ré-engagement J+30 | ✅ | Message « Envie de revenir ? » une fois par visite, seulement pour la dernière et si aucun nouveau rendez-vous n'est pris ; délai réglable par l'admin (0 = désactivé) ; modèle éditable ; respecte la préférence « rappels » |
-| Mode sombre et taille du texte | 🟡 | Dans « Mon compte » (clair, sombre ou comme l'appareil ; taille normale, grande, très grande), mémorisés sur l'appareil ; jetons de couleur appliqués à toute l'interface et à PrimeNG. **Contraste du mode sombre non mesuré avec Lighthouse ni axe-core** |
+| Mode sombre et taille du texte | ✅ | Dans « Mon compte » (clair, sombre ou comme l'appareil ; taille normale, grande, très grande), mémorisés sur l'appareil ; jetons de couleur appliqués à toute l'interface et à PrimeNG. **Contraste du mode sombre mesuré avec axe-core** sur 10 pages publiques et 12 pages des espaces client, salon et admin (les textes posés sur un dégradé ne sont pas mesurables par l'outil) |
 
 ## Exigences non fonctionnelles
 
