@@ -32,6 +32,7 @@ test.describe('Public pages', () => {
   });
 
   test('the map shows its background tiles (needs internet access)', async ({ page }) => {
+    test.skip(!!process.env.E2E_LOCAL, 'the cached tile relay is part of nginx');
     // Tiles come through the site's own cached proxy (same origin), which fetches them from the provider.
     const tile = page.waitForResponse((r) => /\/tiles\/\d+\/\d+\/\d+\.png$/.test(r.url()) && r.ok());
     await page.goto('/etablissements?vue=carte');
@@ -100,6 +101,8 @@ test.describe('Public pages', () => {
     expect(headers['x-content-type-options']).toBe('nosniff');
     expect(headers['x-frame-options'] ?? headers['content-security-policy']).toBeTruthy();
     expect(headers['referrer-policy']).toBeTruthy();
-    expect(headers['server']).not.toMatch(/\d/);
+    expect(headers['server'] ?? '').not.toMatch(/\d/);
+    // The salon scans the pass of its clients with the camera.
+    expect(headers['permissions-policy']).toContain('camera=(self)');
   });
 });
