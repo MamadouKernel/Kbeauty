@@ -11,7 +11,7 @@ Tests : 223 unitaires + 197 d'intégration (PostgreSQL et Redis réels via Testc
 - **« Durée des OTP »** : interprétée comme la **durée de session** (déconnexion après inactivité, 60 minutes, réglable par l'admin).
 - **Tâches planifiées** : services d'arrière-plan .NET au lieu de Hangfire.
 - **PDF des factures** : écrivain PDF maison (QuestPDF et ImageSharp écartés pour leur licence) ; SkiaSharp pour les images.
-- **PrimeNG** : version gratuite 21.1.10.
+- **PrimeNG** : version gratuite 21.1.10, utilisée avec Angular 22 (la version 22 de PrimeNG est sous licence).
 
 ## Identité et comptes
 

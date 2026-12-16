@@ -179,7 +179,7 @@ function readVideoPreview(file: File): Promise<VideoPreview | null> {
       <p class="counter" aria-live="polite">{{ media().length }} / {{ maxPhotos() }} photos</p>
       @if (editable()) {
         <label class="btn btn-primary upload" [attr.aria-disabled]="!canAdd() || busy()">
-          <svg lucideImagePlus aria-hidden="true" width="18" height="18"></svg>
+          <svg lucideImagePlus aria-hidden="true" size="18"></svg>
           {{ busy() ? 'Envoi…' : 'Ajouter des photos' }}
           <input
             type="file"
@@ -263,7 +263,7 @@ function readVideoPreview(file: File): Promise<VideoPreview | null> {
         </h2>
         @if (editable() && videosAllowed()) {
           <label class="btn btn-secondary upload" [attr.aria-disabled]="!canAddVideo() || busy()">
-            <svg lucideVideo aria-hidden="true" width="18" height="18"></svg>
+            <svg lucideVideo aria-hidden="true" size="18"></svg>
             {{ busy() ? 'Envoi…' : 'Ajouter une vidéo' }}
             <input
               type="file"

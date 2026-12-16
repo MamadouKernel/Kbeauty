@@ -207,7 +207,7 @@ export class IdentityForm implements OnInit {
   readonly changed = output<KycView>();
 
   private readonly partner = inject(PartnerService);
-  protected readonly documentTypes = DOCUMENT_TYPES;
+  protected readonly documentTypes = [...DOCUMENT_TYPES];
   protected readonly slots = SLOTS;
   protected readonly busy = signal(false);
   protected readonly error = signal('');

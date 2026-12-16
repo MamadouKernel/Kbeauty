@@ -146,7 +146,9 @@ npm run api:types       # régénère le client TypeScript depuis http://localho
 cd ../../.. && dotnet format KekeBeauty.sln --verify-no-changes
 ```
 
-PrimeNG est épinglé en **21.1.10 (MIT, version gratuite, sans clé de licence)** avec Angular 21 : PrimeNG 22 exige une licence PrimeUI.
+PrimeNG est épinglé en **21.1.10 (MIT, version gratuite, sans clé de licence)** avec **Angular 22** : PrimeNG 22 exige une licence PrimeUI.
+PrimeNG 21 n'annonce que la compatibilité avec Angular 21 : la section `overrides` de `package.json` l'accepte avec la version 22. Après toute mise à jour
+d'Angular, rejouer la suite `e2e/`, qui passe par tous ses composants (menus, mots de passe, fenêtre, étapes).
 
 ## Tests
 

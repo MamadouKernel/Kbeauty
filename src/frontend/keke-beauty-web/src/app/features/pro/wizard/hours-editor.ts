@@ -204,7 +204,7 @@ export function validateRows(rows: readonly DayRow[]): string | null {
               }
               @if (row.ranges.length < maxRanges && !disabled()) {
                 <button type="button" class="btn btn-ghost btn-sm" (click)="addRange(row.day)">
-                  <svg lucidePlus aria-hidden="true" width="16" height="16"></svg>
+                  <svg lucidePlus aria-hidden="true" size="16"></svg>
                   Ajouter une plage
                 </button>
               }
