@@ -6,6 +6,7 @@
   "scripts": {
     "test": "playwright test",
     "local": "node local.mjs",
+    "integration": "node local.mjs integration",
     "test:desktop": "playwright test --project=desktop",
     "test:mobile": "playwright test --project=mobile",
     "report": "playwright show-report"

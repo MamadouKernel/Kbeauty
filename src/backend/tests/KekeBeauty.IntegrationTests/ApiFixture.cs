@@ -16,17 +16,23 @@ namespace KekeBeauty.IntegrationTests;
 /// <summary>Boots the real API against a throw-away PostGIS container (migrations + seed applied at startup).</summary>
 public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgis/postgis:16-3.6")
+    /// <summary>An empty PostGIS database to use instead of a container (no Docker): given by e2e/local.mjs, never a real one.</summary>
+    private static readonly string? ExistingDatabase = Environment.GetEnvironmentVariable("KEKE_TEST_DATABASE");
+
+    private readonly PostgreSqlContainer? _database = ExistingDatabase is not null ? null : new PostgreSqlBuilder("postgis/postgis:16-3.6")
         .WithDatabase("kekebeauty")
         .WithUsername("keke")
         .WithPassword("keke_test")
         .Build();
 
-    public string ConnectionString => _database.GetConnectionString();
+    public string ConnectionString => ExistingDatabase ?? _database!.GetConnectionString();
 
     public async Task InitializeAsync()
     {
-        await _database.StartAsync();
+        if (_database is not null)
+        {
+            await _database.StartAsync();
+        }
 
         // WebApplicationFactory boots the host lazily; touch Services so migrations + seed have run
         // before any test (including ones that talk to PostgreSQL directly) starts.
@@ -36,7 +42,10 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await base.DisposeAsync();
-        await _database.DisposeAsync();
+        if (_database is not null)
+        {
+            await _database.DisposeAsync();
+        }
     }
 
     public const string AdminEmail = "admin@keke.test";
