@@ -75,7 +75,6 @@ import { AuthService } from '../../../core/auth/auth.service';
       &:has(input:checked) {
         border-color: var(--kb-primary-500);
         background: var(--kb-primary-50);
-        box-shadow: 0 10px 24px -18px rgb(63 15 82 / 60%);
       }
       &:has(input:focus-visible) {
         outline: 3px solid var(--kb-primary-400);

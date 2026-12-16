@@ -35,6 +35,7 @@ import {
 import { AuthService } from '../../../core/auth/auth.service';
 import { CategoryIcon } from '../../../shared/category-icon/category-icon';
 import { EstablishmentCard } from '../../../shared/establishment-card/establishment-card';
+import { BeautyScene } from '../../../shared/beauty-scene/beauty-scene';
 
 /** Public landing page (lot 0): brand hero, category entry points, how it works, partner call to action. */
 @Component({
@@ -46,6 +47,7 @@ import { EstablishmentCard } from '../../../shared/establishment-card/establishm
     InputText,
     Select,
     CategoryIcon,
+    BeautyScene,
     EstablishmentCard,
     LucideBadgeCheck,
     LucideCalendarCheck,

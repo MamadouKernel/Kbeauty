@@ -20,8 +20,48 @@ export const KekeBeautyPreset = definePreset(Aura, {
       900: '#2D0A3A',
       950: '#1F0629',
     },
+    formField: {
+      paddingX: '0.875rem',
+      paddingY: '0.625rem',
+      borderRadius: 'var(--radius-sm)',
+    },
+    // The fields follow the tokens of styles.scss, in both themes.
     colorScheme: {
+      dark: {
+        formField: {
+          background: 'var(--kb-surface)',
+          disabledBackground: 'var(--kb-bg)',
+          borderColor: 'var(--kb-field-border)',
+          hoverBorderColor: 'var(--kb-primary-400)',
+          color: 'var(--kb-ink)',
+          disabledColor: 'var(--kb-ink-muted)',
+          placeholderColor: 'var(--kb-ink-muted)',
+        },
+        overlay: {
+          select: {
+            background: 'var(--kb-card)',
+            borderColor: 'var(--kb-border)',
+            color: 'var(--kb-ink)',
+          },
+        },
+      },
       light: {
+        formField: {
+          background: 'var(--kb-card)',
+          disabledBackground: 'var(--kb-surface)',
+          borderColor: 'var(--kb-field-border)',
+          hoverBorderColor: 'var(--kb-primary-300)',
+          color: 'var(--kb-ink)',
+          disabledColor: 'var(--kb-ink-muted)',
+          placeholderColor: 'var(--kb-ink-muted)',
+        },
+        overlay: {
+          select: {
+            background: 'var(--kb-card)',
+            borderColor: 'var(--kb-border)',
+            color: 'var(--kb-ink)',
+          },
+        },
         primary: {
           color: '{primary.600}',
           contrastColor: '#ffffff',

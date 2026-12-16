@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, resource } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LucideShieldCheck } from '@lucide/angular';
 import { AdminApiService } from '../../core/admin/admin-api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { formatMoney } from '../../core/format/format';
@@ -9,12 +8,12 @@ import { formatMoney } from '../../core/format/format';
 @Component({
   selector: 'app-admin-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LucideShieldCheck, RouterLink],
+  imports: [RouterLink],
   styles: `
     .page {
       display: grid;
       gap: 1.5rem;
-      padding-block: clamp(2rem, 5vw, 4rem);
+      padding-block: clamp(1.5rem, 4vw, 3rem);
     }
     .kpis {
       display: grid;
@@ -31,9 +30,9 @@ import { formatMoney } from '../../core/format/format';
       box-shadow: var(--shadow-soft);
     }
     .kpi-box h2 {
-      font-size: var(--fs-sm);
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
+      font-size: var(--fs-md);
+      font-weight: 600;
+      letter-spacing: 0;
       color: var(--kb-ink-muted);
       margin: 0;
     }
@@ -58,18 +57,14 @@ import { formatMoney } from '../../core/format/format';
     }
     .card {
       display: grid;
-      gap: 0.75rem;
+      gap: 0.25rem;
+      align-content: start;
       max-width: 40rem;
-      padding: clamp(1.25rem, 3vw, 2rem);
+      padding: 1.125rem 1.25rem;
       border: 1px solid var(--kb-border);
       border-radius: var(--radius-lg);
       background: var(--kb-card);
       box-shadow: var(--shadow-soft);
-    }
-    svg {
-      width: 2.5rem;
-      height: 2.5rem;
-      color: var(--kb-primary-600);
     }
     .cards {
       display: grid;
@@ -78,8 +73,14 @@ import { formatMoney } from '../../core/format/format';
     }
     .link-card {
       max-width: none;
-      color: inherit;
+      color: var(--kb-ink-muted);
+      font-size: var(--fs-md);
       text-decoration: none;
+
+      h2 {
+        font-size: var(--fs-lg);
+        color: var(--kb-ink);
+      }
 
       &:hover {
         border-color: var(--kb-primary-400);
@@ -177,7 +178,6 @@ import { formatMoney } from '../../core/format/format';
       <div class="cards">
         @for (c of cards(); track c.path) {
           <a class="card link-card" [routerLink]="c.path">
-            <svg lucideShieldCheck aria-hidden="true"></svg>
             <h2>{{ c.title }}</h2>
             <p>{{ c.text }}</p>
           </a>

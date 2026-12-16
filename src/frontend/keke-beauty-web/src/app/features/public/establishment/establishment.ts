@@ -113,11 +113,48 @@ function minutes(time: string): number {
         justify-content: center;
         box-shadow: var(--shadow-luxe);
       }
+      /* The last line stays readable above the button that floats over the page. */
+      .page {
+        padding-bottom: 4.5rem;
+      }
     }
     .page {
       display: grid;
-      gap: 1.5rem;
-      padding-block: clamp(1.25rem, 3vw, 2.5rem);
+      gap: 1.25rem;
+      padding-top: clamp(0.75rem, 2vw, 1.5rem);
+    }
+    /* From a small laptop on: who they are on the left, what one can do on the right. */
+    @media (min-width: 960px) {
+      .page > header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 22rem;
+        column-gap: 3rem;
+        align-items: start;
+
+        > * {
+          grid-column: 1;
+        }
+        > .actions {
+          grid-column: 2;
+          grid-row: 1 / span 5;
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 0.5rem;
+          margin-top: 0.25rem;
+        }
+        .actions .btn {
+          padding-inline: 0.75rem;
+          white-space: normal;
+          line-height: 1.25;
+        }
+        .actions .btn-book {
+          order: -1;
+        }
+        .actions .btn-book,
+        .actions .btn-group {
+          grid-column: 1 / -1;
+        }
+      }
     }
     .back {
       justify-self: start;
@@ -135,12 +172,11 @@ function minutes(time: string): number {
     .cover {
       position: relative;
       /* A fixed height, not an aspect ratio with a minimum: that would make the box wider than a phone. */
-      height: clamp(13rem, 34vw, 24rem);
+      height: clamp(11rem, 24vw, 18rem);
       min-width: 0;
       overflow: hidden;
       border-radius: var(--radius-lg);
-      background: linear-gradient(135deg, var(--kb-primary-300), var(--kb-primary-700));
-      box-shadow: var(--shadow-soft);
+      background: var(--kb-primary-100);
     }
     .cover img {
       width: 100%;
@@ -153,7 +189,7 @@ function minutes(time: string): number {
       right: 0.875rem;
     }
     h1 {
-      font-size: clamp(2rem, 1.4rem + 2.4vw, 3rem);
+      font-size: clamp(1.75rem, 1.35rem + 1.8vw, 2.5rem);
     }
     .meta {
       display: flex;
@@ -234,46 +270,50 @@ function minutes(time: string): number {
       gap: 0.75rem;
       margin-top: 1.25rem;
 
-      /* On a phone the actions sit two by two, so that the tabs below stay in reach without scrolling far. */
+      /* On a phone the actions slide on one line, so that the services below stay in reach. */
       @media (max-width: 767px) {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
+        flex-wrap: nowrap;
         gap: 0.5rem;
-      }
-      @media (max-width: 767px) {
+        margin-inline: -1rem;
+        padding-inline: 1rem;
+        overflow-x: auto;
+        scrollbar-width: none;
+
         .btn:not(.btn-book) {
-          justify-content: center;
-          padding-inline: 0.5rem;
-          white-space: normal;
-          text-align: center;
+          flex: none;
+          max-width: none;
+          min-height: 2.75rem;
+          padding-inline: 1rem;
+          font-size: var(--fs-md);
+          white-space: nowrap;
         }
       }
     }
     .tabs {
       display: flex;
       gap: 0.25rem;
-      padding: 0.25rem;
       overflow-x: auto;
       scrollbar-width: none;
-      border: 1px solid var(--kb-border);
-      border-radius: var(--radius-pill);
-      background: var(--kb-card);
+      border-bottom: 1px solid var(--kb-border);
     }
     .tabs button {
       flex: none;
       min-height: 2.75rem;
-      padding: 0 1.125rem;
+      padding: 0 1rem;
       border: 0;
-      border-radius: var(--radius-pill);
+      border-bottom: 2px solid transparent;
       background: transparent;
-      color: var(--kb-ink);
+      color: var(--kb-ink-muted);
       font: inherit;
       font-weight: 600;
       cursor: pointer;
     }
+    .tabs button:focus-visible {
+      outline-offset: -2px;
+    }
     .tabs button[aria-selected='true'] {
-      background: var(--kb-plum-600);
-      color: #fff;
+      border-bottom-color: var(--kb-primary-600);
+      color: var(--kb-primary-700);
     }
     .panel {
       display: grid;
@@ -299,26 +339,24 @@ function minutes(time: string): number {
       border: 1px solid var(--kb-border);
       border-radius: var(--radius-lg);
       background: var(--kb-card);
-      box-shadow: var(--shadow-soft);
     }
     h2 {
-      font-size: 1.5rem;
+      font-size: var(--fs-h3);
     }
     h3 {
       font-family: var(--font-body);
-      font-size: var(--fs-xs);
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
+      margin-top: 0.5rem;
+      font-size: var(--fs-md);
+      font-weight: 600;
+      letter-spacing: 0;
       color: var(--kb-primary-600);
     }
     .service {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 0.5rem 1rem;
-      padding-block: 0.75rem;
+      gap: 1rem;
+      padding-block: 0.875rem;
       border-top: 1px solid var(--kb-border);
     }
     .service:first-of-type {
@@ -333,11 +371,19 @@ function minutes(time: string): number {
     }
     .service .end {
       display: flex;
+      flex: none;
       align-items: center;
-      gap: 0.75rem;
+      gap: 1rem;
+
+      /* Price above its button: every line of the list keeps the same shape on a phone. */
+      @media (max-width: 559px) {
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 0.5rem;
+      }
     }
     .price {
-      font-weight: 700;
+      font-weight: 600;
       white-space: nowrap;
     }
     table {
@@ -350,7 +396,7 @@ function minutes(time: string): number {
       gap: 0.5rem;
       margin-bottom: 0.5rem;
       font-family: var(--font-display);
-      font-size: 1.5rem;
+      font-size: var(--fs-h3);
       font-weight: 600;
       text-align: left;
     }
@@ -489,7 +535,7 @@ function minutes(time: string): number {
               <svg lucideShare2 aria-hidden="true"></svg>
               {{ shared() ? 'Lien copié' : 'Partager' }}
             </button>
-            <a class="btn btn-ghost" [routerLink]="['/etablissements', d.slug, 'groupe']">
+            <a class="btn btn-ghost btn-group" [routerLink]="['/etablissements', d.slug, 'groupe']">
               Groupe ou événement
             </a>
             @if (d.bookingAvailable) {
@@ -566,7 +612,7 @@ function minutes(time: string): number {
                         }}</span>
                         @if (d.bookingAvailable) {
                           <a
-                            class="btn btn-primary btn-sm"
+                            class="btn btn-ghost btn-sm"
                             [routerLink]="['/etablissements', d.slug, 'reserver']"
                             [queryParams]="{ prestation: service.id }"
                           >

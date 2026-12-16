@@ -33,15 +33,6 @@ import { PartnerService, STATUS_LABELS } from '../../core/partner/partner.servic
       border: 1px solid var(--kb-border);
       border-radius: var(--radius-lg);
       background: var(--kb-card);
-      box-shadow: var(--shadow-soft);
-      transition:
-        transform 200ms var(--ease-out),
-        box-shadow 200ms var(--ease-out);
-
-      &:hover {
-        transform: translateY(-2px);
-        box-shadow: var(--shadow-lift);
-      }
 
       @media (min-width: 640px) {
         grid-template-columns: 9rem 1fr;
@@ -52,7 +43,13 @@ import { PartnerService, STATUS_LABELS } from '../../core/partner/partner.servic
       aspect-ratio: 4 / 3;
       border-radius: var(--radius-md);
       object-fit: cover;
-      background: linear-gradient(135deg, var(--kb-primary-200), var(--kb-primary-400));
+      background: var(--kb-primary-100);
+    }
+    /* On a phone an empty cover would only push the next steps down. */
+    @media (max-width: 639px) {
+      div.cover {
+        display: none;
+      }
     }
     .body {
       display: grid;
@@ -107,7 +104,7 @@ import { PartnerService, STATUS_LABELS } from '../../core/partner/partner.servic
           <p class="eyebrow">Espace professionnel</p>
           <h1>Mes <em>établissements</em></h1>
           @if (user(); as me) {
-            <p class="auth-lead">Bonjour {{ me.firstName }} 👋</p>
+            <p class="auth-lead">Bonjour {{ me.firstName }}</p>
           }
         </div>
         <a class="btn btn-primary" routerLink="/pro/etablissements/nouveau">
@@ -131,8 +128,9 @@ import { PartnerService, STATUS_LABELS } from '../../core/partner/partner.servic
           <ul class="list">
             @for (e of establishments.value(); track e.id) {
               <li class="card">
-                <img class="cover" [src]="e.coverUrl ?? ''" alt="" [hidden]="!e.coverUrl" />
-                @if (!e.coverUrl) {
+                @if (e.coverUrl) {
+                  <img class="cover" [src]="e.coverUrl" alt="" />
+                } @else {
                   <div class="cover" aria-hidden="true"></div>
                 }
                 <div class="body">

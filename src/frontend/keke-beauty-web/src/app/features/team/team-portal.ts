@@ -281,26 +281,28 @@ type Step = 'todo' | 'running' | 'done' | 'absent';
           @if (t.lines.length > 0) {
             <details>
               <summary>Détail des soins</summary>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Cliente</th>
-                    <th class="num">Soin</th>
-                    <th class="num">Commission</th>
-                    <th class="num">Pourboire</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (l of t.lines; track l.appointmentId) {
+              <div class="table-scroll" tabindex="0">
+                <table>
+                  <thead>
                     <tr>
-                      <td>{{ l.clientName }}</td>
-                      <td class="num">{{ money(l.servicePrice) }}</td>
-                      <td class="num">{{ money(l.commission) }}</td>
-                      <td class="num">{{ money(l.tip) }}</td>
+                      <th>Cliente</th>
+                      <th class="num">Soin</th>
+                      <th class="num">Commission</th>
+                      <th class="num">Pourboire</th>
                     </tr>
-                  }
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    @for (l of t.lines; track l.appointmentId) {
+                      <tr>
+                        <td>{{ l.clientName }}</td>
+                        <td class="num">{{ money(l.servicePrice) }}</td>
+                        <td class="num">{{ money(l.commission) }}</td>
+                        <td class="num">{{ money(l.tip) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
             </details>
           }
         </section>
@@ -363,26 +365,28 @@ type Step = 'todo' | 'running' | 'done' | 'absent';
           @if (p.history.length > 0) {
             <details>
               <summary>Versements reçus</summary>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Établissement</th>
-                    <th class="num">Montant</th>
-                    <th>État</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (h of p.history; track h.id) {
+              <div class="table-scroll" tabindex="0">
+                <table>
+                  <thead>
                     <tr>
-                      <td>{{ shortDate(h.createdAt) }}</td>
-                      <td>{{ h.establishmentName }}</td>
-                      <td class="num">{{ money(h.amount) }}</td>
-                      <td>{{ payoutState(h.status) }}</td>
+                      <th>Date</th>
+                      <th>Établissement</th>
+                      <th class="num">Montant</th>
+                      <th>État</th>
                     </tr>
-                  }
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    @for (h of p.history; track h.id) {
+                      <tr>
+                        <td>{{ shortDate(h.createdAt) }}</td>
+                        <td>{{ h.establishmentName }}</td>
+                        <td class="num">{{ money(h.amount) }}</td>
+                        <td>{{ payoutState(h.status) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
             </details>
           }
         </section>

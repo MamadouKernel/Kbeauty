@@ -158,40 +158,42 @@ import {
       @if (commissions.hasValue()) {
         <section aria-labelledby="gains" class="card">
           <h2 id="gains">Commissions · 30 derniers jours</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Ressource</th>
-                <th class="num">Soins</th>
-                <th class="num">Chiffre</th>
-                <th class="num">Commission</th>
-                <th class="num">Pourboires</th>
-                <th class="num">À verser</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (c of commissions.value(); track c.resourceId) {
+          <div class="table-scroll" tabindex="0">
+            <table>
+              <thead>
                 <tr>
-                  <td>{{ c.resourceName }} ({{ c.commissionPercent }} %)</td>
-                  <td class="num">{{ c.services }}</td>
-                  <td class="num">{{ money(c.revenue) }}</td>
-                  <td class="num">{{ money(c.commission) }}</td>
-                  <td class="num">{{ money(c.tips) }}</td>
-                  <td class="num">{{ money(c.total) }}</td>
+                  <th>Ressource</th>
+                  <th class="num">Soins</th>
+                  <th class="num">Chiffre</th>
+                  <th class="num">Commission</th>
+                  <th class="num">Pourboires</th>
+                  <th class="num">À verser</th>
                 </tr>
-              }
-            </tbody>
-            <tfoot>
-              <tr>
-                <th>Total</th>
-                <th class="num">{{ totals().services }}</th>
-                <th class="num">{{ money(totals().revenue) }}</th>
-                <th class="num">{{ money(totals().commission) }}</th>
-                <th class="num">{{ money(totals().tips) }}</th>
-                <th class="num">{{ money(totals().total) }}</th>
-              </tr>
-            </tfoot>
-          </table>
+              </thead>
+              <tbody>
+                @for (c of commissions.value(); track c.resourceId) {
+                  <tr>
+                    <td>{{ c.resourceName }} ({{ c.commissionPercent }} %)</td>
+                    <td class="num">{{ c.services }}</td>
+                    <td class="num">{{ money(c.revenue) }}</td>
+                    <td class="num">{{ money(c.commission) }}</td>
+                    <td class="num">{{ money(c.tips) }}</td>
+                    <td class="num">{{ money(c.total) }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th>Total</th>
+                  <th class="num">{{ totals().services }}</th>
+                  <th class="num">{{ money(totals().revenue) }}</th>
+                  <th class="num">{{ money(totals().commission) }}</th>
+                  <th class="num">{{ money(totals().tips) }}</th>
+                  <th class="num">{{ money(totals().total) }}</th>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
           <p class="meta">
             Keke Beauty calcule ces montants ; c'est l'établissement qui règle ses collaboratrices.
           </p>
@@ -210,68 +212,72 @@ import {
           @if (message()) {
             <p class="badge" data-tone="ok" role="status">{{ message() }}</p>
           }
-          <table>
-            <thead>
-              <tr>
-                <th>Collaboratrice</th>
-                <th class="num">Commissions</th>
-                <th class="num">Pourboires</th>
-                <th class="num">Payable maintenant</th>
-                <th><span class="visually-hidden">Action</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (o of v.owed; track o.userId) {
+          <div class="table-scroll" tabindex="0">
+            <table>
+              <thead>
                 <tr>
-                  <td>{{ o.collaboratorName }}</td>
-                  <td class="num">{{ money(o.commission) }}</td>
-                  <td class="num">{{ money(o.tips) }}</td>
-                  <td class="num">{{ money(o.payable) }}</td>
-                  <td>
-                    @if (!o.hasAccount) {
-                      <span class="meta">Compte de paiement non renseigné</span>
-                    } @else {
-                      <button
-                        class="btn btn-primary btn-sm"
-                        type="button"
-                        [disabled]="busy() || o.payable <= 0"
-                        (click)="pay(o)"
-                      >
-                        Payer par mobile money
-                      </button>
-                    }
-                  </td>
+                  <th>Collaboratrice</th>
+                  <th class="num">Commissions</th>
+                  <th class="num">Pourboires</th>
+                  <th class="num">Payable maintenant</th>
+                  <th><span class="visually-hidden">Action</span></th>
                 </tr>
-              } @empty {
-                <tr>
-                  <td colspan="5">Rien à verser pour le moment.</td>
-                </tr>
-              }
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                @for (o of v.owed; track o.userId) {
+                  <tr>
+                    <td>{{ o.collaboratorName }}</td>
+                    <td class="num">{{ money(o.commission) }}</td>
+                    <td class="num">{{ money(o.tips) }}</td>
+                    <td class="num">{{ money(o.payable) }}</td>
+                    <td>
+                      @if (!o.hasAccount) {
+                        <span class="meta">Compte de paiement non renseigné</span>
+                      } @else {
+                        <button
+                          class="btn btn-primary btn-sm"
+                          type="button"
+                          [disabled]="busy() || o.payable <= 0"
+                          (click)="pay(o)"
+                        >
+                          Payer par mobile money
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="5">Rien à verser pour le moment.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
           @if (v.history.length > 0) {
             <details>
               <summary>Derniers versements</summary>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Collaboratrice</th>
-                    <th class="num">Montant</th>
-                    <th>Compte</th>
-                    <th>État</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (h of v.history; track h.id) {
+              <div class="table-scroll" tabindex="0">
+                <table>
+                  <thead>
                     <tr>
-                      <td>{{ h.collaboratorName }}</td>
-                      <td class="num">{{ money(h.amount) }}</td>
-                      <td>{{ h.operator }} {{ h.accountMasked }}</td>
-                      <td>{{ payoutState(h.status) }}</td>
+                      <th>Collaboratrice</th>
+                      <th class="num">Montant</th>
+                      <th>Compte</th>
+                      <th>État</th>
                     </tr>
-                  }
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    @for (h of v.history; track h.id) {
+                      <tr>
+                        <td>{{ h.collaboratorName }}</td>
+                        <td class="num">{{ money(h.amount) }}</td>
+                        <td>{{ h.operator }} {{ h.accountMasked }}</td>
+                        <td>{{ payoutState(h.status) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
             </details>
           }
         </section>

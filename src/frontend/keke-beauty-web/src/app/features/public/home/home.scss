@@ -4,26 +4,7 @@
 
 /* ───────── Hero ───────── */
 .hero {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  margin: clamp(0.5rem, 2vw, 1.25rem) clamp(0.5rem, 2vw, 1.5rem) 0;
-  padding-block: clamp(2rem, 6vw, 4.5rem) clamp(2.5rem, 6vw, 5rem);
-  border: 1px solid var(--kb-border);
-  border-radius: var(--radius-xl);
-  background: linear-gradient(160deg, var(--kb-card), var(--kb-primary-50));
-  box-shadow: var(--shadow-luxe);
-}
-
-.hero__glow {
-  position: absolute;
-  inset: -20% -10% auto;
-  z-index: -1;
-  height: 120%;
-  background:
-    radial-gradient(60% 50% at 12% 8%, var(--kb-primary-100), transparent 70%),
-    radial-gradient(45% 45% at 92% 28%, var(--kb-blush), transparent 70%),
-    radial-gradient(40% 40% at 60% 100%, var(--kb-primary-50), transparent 70%);
+  padding-block: clamp(1.5rem, 5vw, 4rem) clamp(1rem, 4vw, 3rem);
 }
 
 .hero__grid {
@@ -32,19 +13,20 @@
   align-items: center;
 
   @media (min-width: 960px) {
-    grid-template-columns: 1.1fr 0.9fr;
-    gap: 3.5rem;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: clamp(2.5rem, 6vw, 5rem);
   }
 }
 
 h1 {
-  margin-block: 1rem;
-  font-size: clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem);
+  margin-block: 0.75rem 1rem;
+  font-size: clamp(2.125rem, 1.35rem + 3.3vw, 4rem);
+  line-height: 1.08;
 }
 
 .lead {
   max-width: 34rem;
-  font-size: clamp(1.0625rem, 1rem + 0.4vw, 1.25rem);
+  font-size: var(--fs-lg);
   color: var(--kb-ink-muted);
 }
 
@@ -56,7 +38,7 @@ h1 {
   background: var(--kb-card);
   border: 1px solid var(--kb-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-luxe);
+  box-shadow: var(--shadow-lift);
 
   @media (min-width: 640px) {
     grid-template-columns: 1fr 1fr;
@@ -79,21 +61,19 @@ h1 {
 
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
 
   label {
-    padding-inline: 0.25rem;
-    font-size: var(--fs-2xs);
+    font-size: var(--fs-xs);
     font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--kb-ink-muted);
   }
 
   p-select,
   input {
     width: 100%;
-    min-height: 3rem;
+    min-height: 2.875rem;
   }
 }
 
@@ -139,46 +119,15 @@ h1 {
   }
 }
 
-.pill {
-  display: grid;
-  justify-items: center;
-  gap: 0.75rem;
-  padding: 4rem 2rem 3.5rem;
-  border-radius: 14rem 14rem 2rem 2rem;
+.arch {
+  overflow: hidden;
+  border-radius: 14rem 14rem var(--radius-xl) var(--radius-xl);
   background: var(--kb-plum-gradient);
-  box-shadow: var(--shadow-luxe);
-  color: #fff;
-  text-align: center;
-}
 
-.pill__icon {
-  display: grid;
-  place-items: center;
-  width: 5rem;
-  height: 5rem;
-  border: 1px solid rgb(255 255 255 / 35%);
-  border-radius: 50%;
-  background: rgb(255 255 255 / 14%);
-  color: #f4ead9; /* on the plum arch in both themes */
-
-  svg {
-    width: 2.25rem;
-    height: 2.25rem;
+  app-beauty-scene {
+    aspect-ratio: 1 / 1.08;
+    padding: 2rem 1rem 0;
   }
-}
-
-.pill__label {
-  font-family: var(--font-accent);
-  font-size: 2.25rem;
-  font-style: italic;
-  font-weight: 600;
-}
-
-.pill__sub {
-  font-size: var(--fs-sm);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #f4ead9; /* on the plum arch in both themes */
 }
 
 .float-chip {
@@ -187,9 +136,9 @@ h1 {
   align-items: center;
   gap: 0.5rem;
   padding: 0.6rem 1rem;
-  border: 1px solid var(--kb-card);
+  border: 1px solid var(--kb-border);
   border-radius: var(--radius-pill);
-  background: rgb(var(--kb-paper-rgb) / 92%);
+  background: var(--kb-card);
   box-shadow: var(--shadow-lift);
   font-size: var(--fs-sm);
   font-weight: 600;
@@ -214,21 +163,13 @@ h1 {
 
 @media (prefers-reduced-motion: no-preference) {
   .hero__copy > * {
-    animation: rise 0.75s var(--ease-out) both;
+    animation: rise 0.5s var(--ease-out) both;
   }
 
   @for $i from 1 through 6 {
     .hero__copy > :nth-child(#{$i}) {
-      animation-delay: #{$i * 70}ms;
+      animation-delay: #{$i * 40}ms;
     }
-  }
-
-  .float-chip--a {
-    animation: float 6s ease-in-out infinite;
-  }
-
-  .float-chip--b {
-    animation: float 7s ease-in-out -2s infinite;
   }
 }
 
@@ -239,34 +180,23 @@ h1 {
   }
 }
 
-@keyframes float {
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
 /* ───────── Sections ───────── */
 .section {
-  padding-block: clamp(3rem, 7vw, 6rem);
+  padding-block: clamp(1.75rem, 4.5vw, 3.5rem);
 
   &--tint {
-    background: linear-gradient(
-      180deg,
-      transparent,
-      var(--kb-primary-50) 18%,
-      var(--kb-primary-50) 82%,
-      transparent
-    );
+    margin-block: clamp(1rem, 3vw, 2rem);
+    background: var(--kb-surface);
   }
 }
 
 .section__head {
   display: grid;
-  gap: 0.5rem;
-  margin-bottom: 2rem;
+  gap: 0.25rem;
+  margin-bottom: 1.25rem;
 
   h2 {
-    font-size: clamp(1.75rem, 1.3rem + 1.8vw, 2.75rem);
+    font-size: clamp(1.5rem, 1.2rem + 1.3vw, 2.25rem);
   }
 }
 
@@ -279,7 +209,10 @@ h1 {
 }
 
 .link-more {
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 600;
   color: var(--kb-primary-700);
   text-decoration: none;
 
@@ -291,7 +224,24 @@ h1 {
 .featured-grid {
   display: grid;
   gap: 1.25rem;
-  grid-template-columns: 1fr;
+
+  /* On a phone the salons slide sideways: four tall cards in a column would push everything else out of reach. */
+  @media (max-width: 639px) {
+    grid-auto-flow: column;
+    grid-auto-columns: min(78%, 18rem);
+    gap: 0.875rem;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 1rem;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+
+    > li {
+      scroll-snap-align: start;
+    }
+  }
 
   @media (min-width: 640px) {
     grid-template-columns: repeat(2, 1fr);
@@ -313,53 +263,57 @@ h1 {
 .cat-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.875rem;
+  gap: 0.625rem;
 
-  @media (max-width: 359px) {
+  @media (max-width: 299px) {
     grid-template-columns: minmax(0, 1fr);
   }
 
   @media (min-width: 640px) {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  @media (min-width: 960px) {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: 0.875rem;
   }
 }
 
 .cat-card {
   display: flex;
   align-items: center;
-  gap: 0.875rem;
+  gap: 0.75rem;
   width: 100%;
-  min-height: 4.5rem;
-  padding: 0.875rem 1rem;
-  border: 1.5px solid var(--kb-border);
-  border-radius: var(--radius-pill);
+  height: 100%;
+  min-height: 3.75rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--kb-border);
+  border-radius: var(--radius-md);
   background: var(--kb-card);
-  box-shadow: var(--shadow-soft);
   font: inherit;
+  font-size: var(--fs-md);
   font-weight: 600;
   line-height: 1.3;
   text-align: left;
   color: var(--kb-ink);
   cursor: pointer;
   transition:
-    transform 200ms var(--ease-out),
-    box-shadow 200ms var(--ease-out),
-    border-color 200ms ease;
+    background-color 160ms ease,
+    border-color 160ms ease;
+
+  /* From a tablet on, the icon sits above its word: the seven trades hold in one or two even rows. */
+  @media (min-width: 640px) {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    min-height: 7rem;
+    padding: 1rem;
+  }
 
   &:hover {
-    transform: translateY(-2px);
     border-color: var(--kb-primary-300);
-    box-shadow: var(--shadow-lift);
+    background: var(--kb-surface);
   }
 
   &.is-selected {
     border-color: var(--kb-primary-600);
     background: var(--kb-primary-50);
-    box-shadow: var(--shadow-lift);
   }
 
   &--skeleton {
@@ -369,9 +323,7 @@ h1 {
     animation: shimmer 1.4s linear infinite;
 
     &:hover {
-      transform: none;
       border-color: var(--kb-border);
-      box-shadow: var(--shadow-soft);
     }
   }
 }
@@ -386,15 +338,15 @@ h1 {
   display: grid;
   flex: none;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 50%;
-  color: #fff;
-  background: linear-gradient(135deg, var(--kb-primary-400), var(--kb-primary-700));
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-sm);
+  color: var(--kb-primary-600);
+  background: var(--kb-primary-50);
 
   app-category-icon {
-    width: 1.35rem;
-    height: 1.35rem;
+    width: 1.25rem;
+    height: 1.25rem;
   }
 }
 
@@ -413,88 +365,46 @@ h1 {
 /* ───────── How it works ───────── */
 .steps {
   display: grid;
-  gap: 1.25rem;
+  gap: 1.75rem;
 
   @media (min-width: 800px) {
+    gap: 3rem;
     grid-template-columns: repeat(3, 1fr);
     align-items: start;
   }
 }
 
 .step {
-  position: relative;
-  overflow: hidden;
-  padding: 1.75rem;
-  border: 1px solid var(--kb-border);
-  border-radius: var(--radius-lg);
-  background: var(--kb-card);
-  box-shadow: var(--shadow-soft);
-
   h3 {
-    margin-block: 1rem 0.5rem;
-    font-size: 1.375rem;
+    margin-block: 0.875rem 0.375rem;
   }
 
   p {
     color: var(--kb-ink-muted);
   }
-
-  @media (min-width: 800px) {
-    &:nth-child(2) {
-      transform: translateY(1.5rem);
-    }
-  }
-}
-
-.step__num {
-  position: absolute;
-  top: 0.25rem;
-  right: 1rem;
-  font-family: var(--font-display);
-  font-size: 5rem;
-  font-weight: 700;
-  line-height: 1;
-  // Large bold text needs 3:1 against white (WCAG AA): primary-100 only reached 1.3:1.
-  color: var(--kb-primary-400);
 }
 
 .step__icon {
   display: grid;
   place-items: center;
-  width: 3rem;
-  height: 3rem;
-  border-radius: var(--radius-sm);
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-md);
   color: var(--kb-primary-600);
-  background: var(--kb-primary-50);
+  background: var(--kb-primary-100);
 
   svg {
-    width: 1.5rem;
-    height: 1.5rem;
+    width: 1.375rem;
+    height: 1.375rem;
   }
 }
 
 /* ───────── Partner call to action ───────── */
 .pro {
-  position: relative;
-  overflow: hidden;
-  padding: clamp(2rem, 5vw, 4rem);
-  border-radius: 2rem;
+  padding: clamp(1.5rem, 5vw, 3.5rem);
+  border-radius: var(--radius-xl);
   color: #fff;
-  background:
-    radial-gradient(60% 80% at 100% 0%, var(--kb-plum-400), transparent 60%),
-    linear-gradient(135deg, var(--kb-plum-800), var(--kb-plum-600));
-  box-shadow: var(--shadow-lift);
-
-  &::after {
-    content: '';
-    position: absolute;
-    right: -6rem;
-    bottom: -6rem;
-    width: 20rem;
-    height: 20rem;
-    border: 2px solid rgb(255 255 255 / 18%);
-    border-radius: 50%;
-  }
+  background: var(--kb-plum-gradient);
 
   .eyebrow {
     color: #dcc3e7;
@@ -502,7 +412,7 @@ h1 {
 
   h2 {
     max-width: 22ch;
-    font-size: clamp(1.75rem, 1.2rem + 2.2vw, 3rem);
+    font-size: clamp(1.5rem, 1.2rem + 1.6vw, 2.5rem);
   }
 }
 

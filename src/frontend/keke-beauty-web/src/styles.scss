@@ -18,9 +18,9 @@
   --kb-primary-800: #3f0f52;
   --kb-primary-900: #2d0a3a;
 
-  /* Warm ivory paper instead of cold lavender, with a gold accent for small touches. */
-  --kb-bg: #fffcf8;
-  --kb-surface: #fffdfa;
+  /* Almost white, barely tinted with plum; gold is kept for small touches. */
+  --kb-bg: #fdfcfe;
+  --kb-surface: #f8f5fa;
   /* Cards, inputs and floating panels; translucent panels use the same paper as an RGB triplet. */
   --kb-card: #fff;
   --kb-paper-rgb: 255 255 255;
@@ -32,25 +32,28 @@
   --kb-plum-600: #6a2a85;
   --kb-plum-700: #511368;
   --kb-plum-800: #3f0f52;
-  --kb-ink: #27102f;
-  --kb-ink-muted: #6b5c70;
-  --kb-border: #eadfee;
+  --kb-ink: #231428;
+  --kb-ink-muted: #675a6d;
+  --kb-border: #ebe4ef;
+  /* Fields need a firmer edge than cards: it is what tells where to type. */
+  --kb-field-border: #cfc3d7;
   --kb-gold: #c9a36a;
   --kb-gold-soft: #f4ead9;
   --kb-danger: #c62828;
   --kb-success: #17703f;
   --kb-warning: #8a5a00;
-  --kb-plum-gradient: linear-gradient(135deg, #7b358e 0%, #4b0d61 55%, #2b0739 100%);
+  --kb-plum-gradient: linear-gradient(135deg, #6a2a85 0%, #3f0f52 100%);
 
-  --radius-sm: 0.75rem;
-  --radius-md: 1.125rem;
-  --radius-lg: 1.625rem;
-  --radius-xl: 2rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
   --radius-pill: 999px;
 
-  --shadow-soft: 0 1px 2px rgb(47 8 60 / 5%), 0 14px 38px -26px rgb(47 8 60 / 36%);
-  --shadow-lift: 0 2px 4px rgb(47 8 60 / 6%), 0 26px 64px -30px rgb(47 8 60 / 46%);
-  --shadow-luxe: 0 24px 70px -34px rgb(47 8 60 / 42%), 0 8px 24px -18px rgb(47 8 60 / 24%);
+  /* Hairlines do the work; shadows only tell what floats. */
+  --shadow-soft: 0 1px 2px rgb(35 20 40 / 4%);
+  --shadow-lift: 0 1px 2px rgb(35 20 40 / 5%), 0 12px 28px -14px rgb(35 20 40 / 18%);
+  --shadow-luxe: 0 1px 2px rgb(35 20 40 / 4%), 0 24px 56px -28px rgb(35 20 40 / 24%);
 
   /* One clean sans for everything; a serif italic is kept for one expressive word per heading. */
   --font-display: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -98,22 +101,23 @@
   --kb-primary-800: #ecd9f3;
   --kb-primary-900: #f7eefa;
 
-  --kb-bg: #140b18;
-  --kb-surface: #1a1020;
-  --kb-card: #221628;
-  --kb-paper-rgb: 34 22 40;
+  --kb-bg: #120c15;
+  --kb-surface: #18111c;
+  --kb-card: #1d1521;
+  --kb-paper-rgb: 29 21 33;
   --kb-glass-rgb: 44 28 52;
   --kb-blush: #3b1f42;
   --kb-ink: #f4eaf7;
   --kb-ink-muted: #c3b2ca;
-  --kb-border: #3e2c47;
+  --kb-border: #36293d;
+  --kb-field-border: #5a4765;
   --kb-gold: #dcbb85;
   --kb-gold-soft: #3a2d1b;
   --kb-danger: #ff8a80;
   --kb-success: #74d99f;
   --kb-warning: #f2bf63;
 
-  --shadow-soft: 0 1px 2px rgb(0 0 0 / 30%), 0 14px 38px -26px rgb(0 0 0 / 60%);
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 30%);
   --shadow-lift: 0 2px 4px rgb(0 0 0 / 30%), 0 26px 64px -30px rgb(0 0 0 / 70%);
   --shadow-luxe: 0 24px 70px -34px rgb(0 0 0 / 70%), 0 8px 24px -18px rgb(0 0 0 / 50%);
 }
@@ -134,6 +138,8 @@
 }
 
 html {
+  /* Native checkboxes, radios and sliders in the brand colour. */
+  accent-color: var(--kb-plum-500);
   -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
   scroll-padding-top: 5rem;
@@ -146,10 +152,7 @@ body {
   font-size: var(--fs-base);
   line-height: var(--lh-body);
   color: var(--kb-ink);
-  background:
-    radial-gradient(circle at 8% -5%, rgb(138 67 165 / 11%), transparent 460px),
-    radial-gradient(circle at 100% 14%, rgb(201 163 106 / 13%), transparent 520px), var(--kb-bg);
-  background-repeat: no-repeat;
+  background: var(--kb-bg);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
@@ -159,9 +162,9 @@ h2,
 h3 {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 680;
   line-height: var(--lh-tight);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   text-wrap: balance;
 }
 
@@ -212,9 +215,14 @@ a {
   color: inherit;
 }
 
+/* A component style such as `display: block` must never bring back what the template hides. */
+[hidden] {
+  display: none !important;
+}
+
 :focus-visible {
-  outline: 3px solid var(--kb-primary-400);
-  outline-offset: 3px;
+  outline: 2px solid var(--kb-primary-500);
+  outline-offset: 2px;
   border-radius: 6px;
 }
 
@@ -282,24 +290,11 @@ body {
   }
 }
 
+/* The quiet line above a title. */
 .eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: var(--kb-primary-600);
-
-  &::before {
-    content: '';
-    width: 0.4rem;
-    height: 0.4rem;
-    flex: none;
-    border-radius: 50%;
-    background: var(--kb-gold);
-  }
 }
 
 .btn {
@@ -307,9 +302,9 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 3rem;
-  padding: 0.75rem 1.5rem;
-  border: 1.5px solid transparent;
+  min-height: 2.875rem;
+  padding: 0.625rem 1.375rem;
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   font: inherit;
   font-weight: 600;
@@ -319,9 +314,10 @@ body {
   text-decoration: none;
   cursor: pointer;
   transition:
-    transform 200ms var(--ease-out),
-    box-shadow 200ms var(--ease-out),
-    background-color 200ms ease;
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
 
   svg {
     flex: none;
@@ -332,33 +328,32 @@ body {
   @media (max-width: 479px) {
     white-space: normal;
   }
-
-  &:hover {
-    transform: translateY(-1px);
-  }
-
-  &:active {
-    transform: translateY(0);
-  }
 }
 
 .btn-primary {
   color: #fff;
-  background: var(--kb-plum-gradient);
-  box-shadow: var(--shadow-soft);
+  background: var(--kb-plum-600);
 
   &:hover {
-    box-shadow: var(--shadow-lift);
+    background: var(--kb-plum-700);
+  }
+}
+
+:root[data-theme='dark'] .btn-primary {
+  background: var(--kb-plum-500);
+
+  &:hover {
+    background: var(--kb-plum-600);
   }
 }
 
 .btn-light {
   color: var(--kb-primary-800);
+  border-color: var(--kb-border);
   background: var(--kb-card);
-  box-shadow: var(--shadow-soft);
 
   &:hover {
-    box-shadow: var(--shadow-lift);
+    border-color: var(--kb-primary-300);
   }
 }
 
@@ -368,6 +363,7 @@ body {
   background: transparent;
 
   &:hover {
+    border-color: var(--kb-primary-300);
     background: var(--kb-primary-50);
   }
 }
@@ -379,10 +375,8 @@ body {
 }
 
 .btn[disabled] {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
 }
 
 .visually-hidden {
@@ -432,10 +426,7 @@ body {
 /* ───────── Authentication pages (frame: shared/auth-layout) ───────── */
 .auth-page {
   min-height: 70vh;
-  padding-block: clamp(1.25rem, 4vw, 3.5rem);
-  background:
-    radial-gradient(60% 50% at 15% 0%, var(--kb-primary-100), transparent 70%),
-    radial-gradient(45% 45% at 95% 20%, var(--kb-blush), transparent 70%);
+  padding-block: clamp(1rem, 4vw, 3.5rem);
 }
 
 .auth-card {
@@ -446,17 +437,6 @@ body {
 
   h1 {
     font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.4rem);
-  }
-
-  /* The short blue rule under the title of the inspiration, in plum. */
-  h1::after {
-    content: '';
-    display: block;
-    width: 2.5rem;
-    height: 0.25rem;
-    margin-top: 0.6rem;
-    border-radius: var(--radius-pill);
-    background: var(--kb-plum-gradient);
   }
 
   form {
@@ -480,11 +460,12 @@ body {
   }
 
   .btn-primary[type='submit'] {
-    min-height: 3.25rem;
+    min-height: 3rem;
   }
 }
 
 .auth-lead {
+  margin-top: 0.375rem;
   color: var(--kb-ink-muted);
 }
 
@@ -577,15 +558,23 @@ body {
 .admin-input {
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
-  border: 1.5px solid var(--kb-border);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--kb-field-border);
+  border-radius: var(--radius-sm);
   background: var(--kb-card);
+  color: var(--kb-ink);
   font: inherit;
 }
 
 .table-scroll {
   position: relative; /* contains the absolutely positioned .visually-hidden cell labels */
   overflow-x: auto;
+}
+
+/* On a phone a table slides sideways instead of squeezing every name on three lines. */
+@media (max-width: 719px) {
+  .table-scroll > .admin-table {
+    min-width: 40rem;
+  }
 }
 
 .admin-table {
@@ -601,13 +590,22 @@ body {
     padding: 0.625rem 0.875rem;
     text-align: left;
     border-bottom: 1px solid var(--kb-border);
-    vertical-align: top;
+    vertical-align: middle;
+  }
+
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  tbody tr:hover {
+    background: var(--kb-surface);
   }
 
   th {
     font-size: var(--fs-xs);
-    background: var(--kb-primary-50);
-    color: var(--kb-primary-800);
+    font-weight: 600;
+    background: var(--kb-surface);
+    color: var(--kb-ink-muted);
   }
 }
 
@@ -619,7 +617,6 @@ body {
   border: 1px solid var(--kb-border);
   border-radius: var(--radius-lg);
   background: var(--kb-card);
-  box-shadow: var(--shadow-lift);
 }
 
 .admin-cards {
@@ -631,11 +628,11 @@ body {
 .badge {
   display: inline-block;
   width: fit-content;
-  padding: 0.125rem 0.75rem;
+  padding: 0.125rem 0.625rem;
   border-radius: var(--radius-pill);
   background: var(--kb-primary-50);
   font-size: var(--fs-xs);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--kb-primary-700);
 
   &[data-tone='ok'] {

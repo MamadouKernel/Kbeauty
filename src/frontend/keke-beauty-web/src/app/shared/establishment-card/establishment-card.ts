@@ -30,29 +30,31 @@ import { StarRating } from '../star-rating/star-rating';
       border: 1px solid var(--kb-border);
       border-radius: var(--radius-lg);
       background: var(--kb-card);
-      box-shadow: var(--shadow-soft);
       color: inherit;
       text-decoration: none;
       transition:
-        transform 200ms var(--ease-out),
-        box-shadow 200ms var(--ease-out),
+        box-shadow 200ms ease,
         border-color 200ms ease;
       grid-template-rows: auto 1fr;
     }
     a:hover {
-      transform: translateY(-3px);
-      border-color: var(--kb-primary-300);
+      border-color: var(--kb-primary-200);
       box-shadow: var(--shadow-lift);
     }
     .cover {
       position: relative;
       aspect-ratio: 3 / 2;
-      background: linear-gradient(135deg, var(--kb-primary-300), var(--kb-primary-700));
+      overflow: hidden;
+      background: var(--kb-primary-100);
     }
     img {
       width: 100%;
       height: 100%;
       object-fit: cover;
+      transition: transform 400ms var(--ease-out);
+    }
+    a:hover img {
+      transform: scale(1.03);
     }
     .badges {
       position: absolute;
@@ -71,8 +73,7 @@ import { StarRating } from '../star-rating/star-rating';
       background: rgb(var(--kb-paper-rgb) / 92%);
       color: var(--kb-primary-800);
       font-size: var(--fs-2xs);
-      font-weight: 700;
-      backdrop-filter: blur(6px);
+      font-weight: 600;
     }
     .badge svg {
       width: 0.875rem;
@@ -82,16 +83,15 @@ import { StarRating } from '../star-rating/star-rating';
     .body {
       display: grid;
       align-content: start;
-      gap: 0.375rem;
-      padding: 1rem 1.125rem 1.125rem;
+      gap: 0.25rem;
+      padding: 0.875rem 1rem 1rem;
     }
     h3 {
-      font-size: 1.1875rem;
+      font-size: var(--fs-lg);
     }
     .categories {
-      font-size: var(--fs-xs);
-      font-weight: 600;
-      color: var(--kb-primary-600);
+      font-size: var(--fs-sm);
+      color: var(--kb-ink-muted);
     }
     .place {
       display: flex;
@@ -106,26 +106,11 @@ import { StarRating } from '../star-rating/star-rating';
       flex: none;
     }
     .price {
-      margin-top: 0.25rem;
-      font-size: var(--fs-sm);
-      font-weight: 600;
-    }
-    .cta {
-      justify-self: start;
       margin-top: 0.5rem;
-      padding: 0.4rem 0.9rem;
-      border-radius: var(--radius-pill);
-      background: var(--kb-primary-50);
-      color: var(--kb-primary-700);
-      font-size: var(--fs-xs);
-      font-weight: 700;
-      transition:
-        background 200ms ease,
-        color 200ms ease;
-    }
-    a:hover .cta {
-      background: var(--kb-plum-700);
-      color: #fff;
+      padding-top: 0.625rem;
+      border-top: 1px solid var(--kb-border);
+      font-size: var(--fs-md);
+      font-weight: 600;
     }
   `,
   template: `
@@ -154,7 +139,6 @@ import { StarRating } from '../star-rating/star-rating';
         @if (price(); as value) {
           <p class="price">{{ value }}</p>
         }
-        <span class="cta" aria-hidden="true">Découvrir →</span>
       </div>
     </a>
     <app-favorite-button

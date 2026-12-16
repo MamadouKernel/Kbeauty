@@ -20,6 +20,10 @@ import { formatMoney } from '../../../core/format/format';
       gap: 1.5rem;
       padding-block: clamp(1.5rem, 4vw, 3rem);
     }
+    .page > .btn,
+    .cycle {
+      justify-self: start;
+    }
     .cycle {
       display: inline-flex;
       gap: 0.25rem;
@@ -31,22 +35,30 @@ import { formatMoney } from '../../../core/format/format';
     .plans {
       display: grid;
       gap: 1rem;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+      /* Two plans do not stretch over a whole screen; five use all of it. */
+      max-width: calc(var(--plans) * 25rem);
     }
     .plan {
       display: grid;
       gap: 0.75rem;
       align-content: start;
-      padding: 1.25rem;
+      padding: clamp(1.25rem, 3vw, 1.75rem);
       border: 1px solid var(--kb-border);
       border-radius: var(--radius-lg);
       background: var(--kb-card);
-      box-shadow: var(--shadow-soft);
+    }
+    .plan--paid {
+      border-color: var(--kb-primary-300);
+    }
+    h2 {
+      font-size: var(--fs-h3);
     }
     .price {
       font-family: var(--font-display);
-      font-size: 1.75rem;
-      font-weight: 700;
+      font-size: var(--fs-h2);
+      font-weight: 680;
+      letter-spacing: -0.02em;
     }
     .price small {
       font-size: var(--fs-sm);
@@ -55,9 +67,9 @@ import { formatMoney } from '../../../core/format/format';
     }
     .features {
       display: grid;
-      gap: 0.375rem;
-      padding: 0;
-      list-style: none;
+      gap: 0.5rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--kb-border);
     }
     .features li::before {
       content: '✓ ';
@@ -102,9 +114,9 @@ import { formatMoney } from '../../../core/format/format';
         </button>
       </div>
       @if (plans.hasValue()) {
-        <div class="plans">
+        <div class="plans" [style.--plans]="plans.value().length">
           @for (plan of plans.value(); track plan.id) {
-            <article class="plan">
+            <article class="plan" [class.plan--paid]="plan.monthlyPrice > 0">
               @if (plan.badge) {
                 <span class="badge">{{ plan.badge }}</span>
               }
@@ -165,6 +177,6 @@ export class Pricing {
   protected readonly promo = promoLabel;
 
   protected money(amount: number, currency: string): string {
-    return amount === 0 ? 'Gratuit' : formatMoney(amount, currency);
+    return formatMoney(amount, currency);
   }
 }

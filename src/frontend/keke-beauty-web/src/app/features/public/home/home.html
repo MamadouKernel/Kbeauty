@@ -1,6 +1,4 @@
 <section class="hero" aria-labelledby="hero-title">
-  <div class="hero__glow" aria-hidden="true"></div>
-
   <div class="container hero__grid">
     <div class="hero__copy">
       <p class="eyebrow">Salons • Spa • Onglerie</p>
@@ -54,11 +52,7 @@
     </div>
 
     <div class="hero__visual" aria-hidden="true">
-      <div class="pill">
-        <span class="pill__icon"><svg lucideSparkles></svg></span>
-        <span class="pill__label">Keke Beauty</span>
-        <span class="pill__sub">Salons • Spa • Onglerie</span>
-      </div>
+      <div class="arch"><app-beauty-scene /></div>
       <p class="float-chip float-chip--b"><svg lucideMapPin></svg>Autour de moi</p>
       <p class="float-chip float-chip--a"><svg lucideCalendarCheck></svg>Réservez en ligne</p>
     </div>
@@ -146,7 +140,7 @@
         <p class="eyebrow">À la une</p>
         <h2 id="featured-title">Les adresses du <em>moment</em></h2>
       </div>
-      <a class="link-more" routerLink="/etablissements">Voir tout l'annuaire →</a>
+      <a class="link-more" routerLink="/etablissements">Voir tout l'annuaire</a>
     </header>
 
     @if (featured.hasValue() && featured.value().length > 0) {
@@ -216,7 +210,6 @@
 
     <ol class="steps">
       <li class="step">
-        <span class="step__num" aria-hidden="true">01</span>
         <span class="step__icon"><svg lucideSearch aria-hidden="true"></svg></span>
         <h3>Cherchez</h3>
         <p>
@@ -225,7 +218,6 @@
         </p>
       </li>
       <li class="step">
-        <span class="step__num" aria-hidden="true">02</span>
         <span class="step__icon"><svg lucideMapPin aria-hidden="true"></svg></span>
         <h3>Comparez</h3>
         <p>
@@ -234,12 +226,9 @@
         </p>
       </li>
       <li class="step">
-        <span class="step__num" aria-hidden="true">03</span>
         <span class="step__icon"><svg lucideCalendarCheck aria-hidden="true"></svg></span>
         <h3>Réservez</h3>
-        <p>
-          Choisissez un créneau disponible et recevez la confirmation de l'établissement par SMS.
-        </p>
+        <p>Choisissez un créneau disponible : l'établissement confirme et vous êtes prévenu(e).</p>
       </li>
     </ol>
   </div>
@@ -261,7 +250,8 @@
             vous
           </li>
           <li>
-            <svg lucideCircleCheck aria-hidden="true"></svg>Agenda en ligne et notifications par SMS
+            <svg lucideCircleCheck aria-hidden="true"></svg>Agenda en ligne, rappels et
+            notifications
           </li>
           <li>
             <svg lucideCircleCheck aria-hidden="true"></svg>Abonnement simple, mensuel ou annuel

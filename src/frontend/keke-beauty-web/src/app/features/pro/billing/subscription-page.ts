@@ -67,6 +67,8 @@ interface PendingChange {
       align-items: end;
     }
     .promo label {
+      display: block;
+      margin-bottom: 0.25rem;
       font-weight: 600;
       font-size: var(--fs-sm);
     }

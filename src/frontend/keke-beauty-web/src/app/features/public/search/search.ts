@@ -12,7 +12,14 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { LucideCrosshair, LucideList, LucideMap, LucideSearch, LucideX } from '@lucide/angular';
+import {
+  LucideCrosshair,
+  LucideList,
+  LucideMap,
+  LucideSearch,
+  LucideSlidersHorizontal,
+  LucideX,
+} from '@lucide/angular';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import type { components } from '../../../core/api/api.generated';
@@ -55,6 +62,7 @@ const SORT_TO_API: Record<string, string> = {
     LucideList,
     LucideMap,
     LucideSearch,
+    LucideSlidersHorizontal,
     LucideX,
   ],
   styles: `
@@ -69,40 +77,52 @@ const SORT_TO_API: Record<string, string> = {
       padding: clamp(1rem, 2.5vw, 1.5rem);
       border: 1px solid var(--kb-border);
       border-radius: var(--radius-lg);
-      background: linear-gradient(160deg, var(--kb-card), var(--kb-primary-50));
-      box-shadow: var(--shadow-luxe);
-    }
-    .filters[hidden] {
-      display: none;
+      background: var(--kb-card);
     }
     .row {
       display: grid;
       gap: 0.875rem;
+      align-items: end;
 
       @media (min-width: 720px) {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: 1.4fr 1fr auto;
+      }
+    }
+    .row--more {
+      @media (min-width: 720px) {
+        grid-template-columns: repeat(3, 1fr);
       }
       @media (min-width: 1100px) {
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(5, 1fr);
+      }
+    }
+    /* On a phone the search comes first; the finer filters wait behind their button. */
+    .toggle {
+      @media (min-width: 720px) {
+        display: none;
+      }
+    }
+    @media (max-width: 719px) {
+      .row--more:not(.is-open) {
+        display: none;
       }
     }
     .field {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 0.25rem;
     }
     .field label,
     legend {
       padding: 0;
-      font-size: var(--fs-2xs);
+      font-size: var(--fs-xs);
       font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
       color: var(--kb-ink-muted);
     }
     .field p-select,
     .field input {
       width: 100%;
-      min-height: 3rem;
+      min-height: 2.875rem;
     }
     .near {
       display: flex;
@@ -135,8 +155,8 @@ const SORT_TO_API: Record<string, string> = {
       gap: 0.75rem;
     }
     .count {
-      font-weight: 700;
-      color: var(--kb-primary-800);
+      font-weight: 600;
+      color: var(--kb-ink);
     }
     .views {
       display: inline-flex;
@@ -216,6 +236,20 @@ const SORT_TO_API: Record<string, string> = {
       >
         <div class="row">
           <div class="field">
+            <label for="f-text">Nom ou prestation</label>
+            <input
+              pInputText
+              id="f-text"
+              name="q"
+              type="search"
+              autocomplete="off"
+              placeholder="Tresses, manucure, massage…"
+              [ngModel]="text()"
+              (ngModelChange)="text.set($event)"
+            />
+          </div>
+
+          <div class="field">
             <label for="f-category">Catégorie</label>
             <p-select
               inputId="f-category"
@@ -230,6 +264,13 @@ const SORT_TO_API: Record<string, string> = {
             />
           </div>
 
+          <button type="submit" class="btn btn-primary">
+            <svg lucideSearch aria-hidden="true"></svg>
+            Rechercher
+          </button>
+        </div>
+
+        <div class="row row--more" id="more-filters" [class.is-open]="moreOpen()">
           <div class="field">
             <label for="f-region">Région</label>
             <p-select
@@ -276,22 +317,6 @@ const SORT_TO_API: Record<string, string> = {
               (ngModelChange)="update({ commune: $event || null })"
             />
           </div>
-        </div>
-
-        <div class="row">
-          <div class="field">
-            <label for="f-text">Nom ou prestation</label>
-            <input
-              pInputText
-              id="f-text"
-              name="q"
-              type="search"
-              autocomplete="off"
-              placeholder="Tresses, manucure, massage…"
-              [ngModel]="text()"
-              (ngModelChange)="text.set($event)"
-            />
-          </div>
 
           <div class="field">
             <label for="f-sort">Trier par</label>
@@ -320,17 +345,19 @@ const SORT_TO_API: Record<string, string> = {
               (ngModelChange)="update({ rayon: $event })"
             />
           </div>
-
-          <div class="field">
-            <span class="visually-hidden">Actions</span>
-            <button type="submit" class="btn btn-primary">
-              <svg lucideSearch aria-hidden="true"></svg>
-              Rechercher
-            </button>
-          </div>
         </div>
 
         <div class="near">
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm toggle"
+            aria-controls="more-filters"
+            [attr.aria-expanded]="moreOpen()"
+            (click)="moreOpen.set(!moreOpen())"
+          >
+            <svg lucideSlidersHorizontal aria-hidden="true"></svg>
+            {{ moreOpen() ? 'Moins de filtres' : 'Plus de filtres' }}
+          </button>
           @if (hasPosition()) {
             <button type="button" class="btn btn-ghost btn-sm" (click)="clearLocation()">
               <svg lucideX aria-hidden="true"></svg>
@@ -454,6 +481,8 @@ export class Search {
   });
 
   protected readonly radii = RADII;
+  /** Phones only: the finer filters are folded at first. */
+  protected readonly moreOpen = signal(false);
   protected readonly placeholders = [1, 2, 3, 4, 5, 6, 7, 8];
 
   protected readonly filters = computed(() => {

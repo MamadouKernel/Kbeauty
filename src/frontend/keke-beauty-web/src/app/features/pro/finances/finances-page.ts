@@ -176,24 +176,26 @@ function todayMinus(days: number): string {
             @if (s.byService.length === 0) {
               <p class="hint">Aucune prestation honorée sur la période.</p>
             } @else {
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Prestation</th>
-                    <th scope="col">Volume</th>
-                    <th scope="col">Chiffre d'affaires</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of s.byService; track row.serviceName) {
+              <div class="table-scroll" tabindex="0">
+                <table>
+                  <thead>
                     <tr>
-                      <td>{{ row.serviceName }}</td>
-                      <td>{{ row.count }}</td>
-                      <td>{{ money(row.totalAmount, s.currencyCode) }}</td>
+                      <th scope="col">Prestation</th>
+                      <th scope="col">Volume</th>
+                      <th scope="col">Chiffre d'affaires</th>
                     </tr>
-                  }
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    @for (row of s.byService; track row.serviceName) {
+                      <tr>
+                        <td>{{ row.serviceName }}</td>
+                        <td>{{ row.count }}</td>
+                        <td>{{ money(row.totalAmount, s.currencyCode) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
             }
           </section>
 
@@ -202,24 +204,26 @@ function todayMinus(days: number): string {
             @if (s.byMethod.length === 0) {
               <p class="hint">Aucun règlement enregistré sur la période.</p>
             } @else {
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Moyen</th>
-                    <th scope="col">Opérations</th>
-                    <th scope="col">Montant</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of s.byMethod; track row.method) {
+              <div class="table-scroll" tabindex="0">
+                <table>
+                  <thead>
                     <tr>
-                      <td>{{ row.method }}</td>
-                      <td>{{ row.count }}</td>
-                      <td>{{ money(row.totalAmount, s.currencyCode) }}</td>
+                      <th scope="col">Moyen</th>
+                      <th scope="col">Opérations</th>
+                      <th scope="col">Montant</th>
                     </tr>
-                  }
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    @for (row of s.byMethod; track row.method) {
+                      <tr>
+                        <td>{{ row.method }}</td>
+                        <td>{{ row.count }}</td>
+                        <td>{{ money(row.totalAmount, s.currencyCode) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
             }
           </section>
         </div>
@@ -229,37 +233,39 @@ function todayMinus(days: number): string {
           @if (s.payouts.length === 0) {
             <p class="hint">Aucun reversement sur la période.</p>
           } @else {
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col">Compte</th>
-                  <th scope="col">Montant</th>
-                  <th scope="col">Statut</th>
-                  <th scope="col">Justificatif</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (p of s.payouts; track p.id) {
+            <div class="table-scroll" tabindex="0">
+              <table>
+                <thead>
                   <tr>
-                    <td>{{ p.createdAt | date: 'shortDate' }}</td>
-                    <td>{{ p.operator }} · {{ p.accountMasked }}</td>
-                    <td>{{ money(p.amount, p.currencyCode) }}</td>
-                    <td>{{ p.status }}</td>
-                    <td>
-                      <button
-                        type="button"
-                        class="btn btn-ghost btn-sm"
-                        [disabled]="busy()"
-                        (click)="openPayoutPdf(p.id)"
-                      >
-                        Bordereau PDF
-                      </button>
-                    </td>
+                    <th scope="col">Date</th>
+                    <th scope="col">Compte</th>
+                    <th scope="col">Montant</th>
+                    <th scope="col">Statut</th>
+                    <th scope="col">Justificatif</th>
                   </tr>
-                }
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  @for (p of s.payouts; track p.id) {
+                    <tr>
+                      <td>{{ p.createdAt | date: 'shortDate' }}</td>
+                      <td>{{ p.operator }} · {{ p.accountMasked }}</td>
+                      <td>{{ money(p.amount, p.currencyCode) }}</td>
+                      <td>{{ p.status }}</td>
+                      <td>
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-sm"
+                          [disabled]="busy()"
+                          (click)="openPayoutPdf(p.id)"
+                        >
+                          Bordereau PDF
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
           }
         </section>
 
@@ -268,43 +274,45 @@ function todayMinus(days: number): string {
           @if (s.transactions.length === 0) {
             <p class="hint">Aucun rendez-vous sur la période sélectionnée.</p>
           } @else {
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col">Client(e)</th>
-                  <th scope="col">Prestations</th>
-                  <th scope="col">Statut</th>
-                  <th scope="col">Prix</th>
-                  <th scope="col">En ligne (net)</th>
-                  <th scope="col">Sur place</th>
-                  <th scope="col">Justificatif</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (t of s.transactions; track t.appointmentId) {
+            <div class="table-scroll" tabindex="0">
+              <table>
+                <thead>
                   <tr>
-                    <td>{{ t.startsAt | date: 'short' }}</td>
-                    <td>{{ t.clientName }}</td>
-                    <td>{{ t.servicesSummary }}</td>
-                    <td>{{ statusLabel(t.status) }}</td>
-                    <td>{{ money(t.totalPrice, t.currencyCode) }}</td>
-                    <td>{{ money(t.netOnlineAmount, t.currencyCode) }}</td>
-                    <td>{{ t.onSitePaidMethod ?? '—' }}</td>
-                    <td>
-                      <button
-                        type="button"
-                        class="btn btn-ghost btn-sm"
-                        [disabled]="busy()"
-                        (click)="openReceiptPdf(t.appointmentId)"
-                      >
-                        Reçu PDF
-                      </button>
-                    </td>
+                    <th scope="col">Date</th>
+                    <th scope="col">Client(e)</th>
+                    <th scope="col">Prestations</th>
+                    <th scope="col">Statut</th>
+                    <th scope="col">Prix</th>
+                    <th scope="col">En ligne (net)</th>
+                    <th scope="col">Sur place</th>
+                    <th scope="col">Justificatif</th>
                   </tr>
-                }
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  @for (t of s.transactions; track t.appointmentId) {
+                    <tr>
+                      <td>{{ t.startsAt | date: 'short' }}</td>
+                      <td>{{ t.clientName }}</td>
+                      <td>{{ t.servicesSummary }}</td>
+                      <td>{{ statusLabel(t.status) }}</td>
+                      <td>{{ money(t.totalPrice, t.currencyCode) }}</td>
+                      <td>{{ money(t.netOnlineAmount, t.currencyCode) }}</td>
+                      <td>{{ t.onSitePaidMethod ?? '—' }}</td>
+                      <td>
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-sm"
+                          [disabled]="busy()"
+                          (click)="openReceiptPdf(t.appointmentId)"
+                        >
+                          Reçu PDF
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
           }
         </section>
       } @else if (summary.error()) {
