@@ -17,6 +17,7 @@ import {
   formatInZone,
   rebookQueryParams,
 } from '../../core/booking/booking.service';
+import { linesText } from '../../core/booking/packages';
 import { formatMoney } from '../../core/format/format';
 import { MOBILE_MONEY_LABELS } from '../../core/format/payment-methods';
 import {
@@ -527,7 +528,7 @@ export class MyAppointments {
   }
 
   protected summary(a: Appointment): string {
-    const names = a.lines.map((l) => l.name).join(', ');
+    const names = linesText(a.lines);
     const card =
       a.giftCardAmount > 0
         ? ` (carte cadeau : ${formatMoney(a.giftCardAmount, a.currencyCode)})`

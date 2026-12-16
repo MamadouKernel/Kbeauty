@@ -93,17 +93,7 @@ public sealed class CounterService(
                 CreatedAt = now,
             };
             db.Appointments.Add(appointment);
-            foreach (var service in context.Services)
-            {
-                db.AppointmentLines.Add(new AppointmentLine
-                {
-                    AppointmentId = appointment.Id,
-                    ServiceId = service.Id,
-                    NameSnapshot = service.Name,
-                    PriceSnapshot = service.EffectivePrice(now),
-                    DurationSnapshot = service.DurationMinutes,
-                });
-            }
+            db.AppointmentLines.AddRange(context.LinesFor(appointment.Id, now));
 
             db.AppointmentHistory.Add(new AppointmentStatusHistory
             {

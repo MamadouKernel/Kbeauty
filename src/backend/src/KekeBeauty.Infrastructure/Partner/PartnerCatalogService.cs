@@ -1,4 +1,5 @@
 using KekeBeauty.Infrastructure.Persistence;
+using KekeBeauty.Infrastructure.Search;
 using KekeBeauty.Modules.Catalog.Domain;
 using KekeBeauty.SharedKernel;
 using Microsoft.EntityFrameworkCore;
@@ -108,7 +109,7 @@ public sealed class PartnerCatalogService(
             return Result.Failure<Guid>(gate);
         }
 
-        var invalid = await ValidateAsync(establishmentId, input, ct);
+        var invalid = await ValidateAsync(establishmentId, input, null, ct);
         if (invalid is not null)
         {
             return Result.Failure<Guid>(invalid);
@@ -141,6 +142,7 @@ public sealed class PartnerCatalogService(
             PromoPercent = input.PromoPercent,
             PromoEndsAt = input.PromoPercent > 0 ? input.PromoEndsAt : null,
             Perks = NormalizePerks(input.Perks),
+            ComponentIds = input.ComponentIds?.ToList() ?? [],
             SortOrder = count,
         };
         db.Services.Add(service);
@@ -162,7 +164,7 @@ public sealed class PartnerCatalogService(
             return Result.Failure(ServiceNotFound);
         }
 
-        var invalid = await ValidateAsync(establishmentId, input, ct);
+        var invalid = await ValidateAsync(establishmentId, input, serviceId, ct);
         if (invalid is not null)
         {
             return Result.Failure(invalid);
@@ -180,6 +182,7 @@ public sealed class PartnerCatalogService(
         service.PromoPercent = input.PromoPercent;
         service.PromoEndsAt = input.PromoPercent > 0 ? input.PromoEndsAt : null;
         service.Perks = NormalizePerks(input.Perks);
+        service.ComponentIds = input.ComponentIds?.ToList() ?? [];
         await db.SaveChangesAsync(ct);
         return Result.Success();
     }
@@ -196,6 +199,11 @@ public sealed class PartnerCatalogService(
         if (service is null)
         {
             return Result.Failure(ServiceNotFound);
+        }
+
+        if (await PackageContainingAsync(establishmentId, serviceId, ct) is { } package)
+        {
+            return Result.Failure(PartnerErrors.Invalid($"Cette prestation fait partie du forfait « {package} ». Modifiez ou supprimez d'abord ce forfait."));
         }
 
         service.DeletedAt = time.GetUtcNow();
@@ -229,7 +237,7 @@ public sealed class PartnerCatalogService(
         };
     }
 
-    private async Task<Error?> ValidateAsync(Guid establishmentId, ServiceInput input, CancellationToken ct)
+    private async Task<Error?> ValidateAsync(Guid establishmentId, ServiceInput input, Guid? serviceId, CancellationToken ct)
     {
         var name = input.Name?.Trim() ?? string.Empty;
         if (name.Length is < 2 or > 150)
@@ -278,8 +286,39 @@ public sealed class PartnerCatalogService(
             return PartnerErrors.Invalid("Rubrique inconnue.");
         }
 
-        return null;
+        return input.ComponentIds is { Count: > 0 } components
+            ? await ValidatePackageAsync(establishmentId, components, priceType, serviceId, ct)
+            : null;
     }
+
+    /// <summary>A package brings together several plain services of the same establishment; it never contains another package.</summary>
+    private async Task<Error?> ValidatePackageAsync(Guid establishmentId, IReadOnlyList<Guid> components, PriceType priceType, Guid? serviceId, CancellationToken ct)
+    {
+        if (components.Count is < Packages.MinServices or > Packages.MaxServices || components.Distinct().Count() != components.Count)
+        {
+            return PartnerErrors.Invalid($"Un forfait réunit de {Packages.MinServices} à {Packages.MaxServices} prestations différentes.");
+        }
+
+        if (priceType != PriceType.Fixed)
+        {
+            return PartnerErrors.Invalid("Un forfait a un prix fixe.");
+        }
+
+        var known = await db.Services.CountAsync(s => s.EstablishmentId == establishmentId && s.DeletedAt == null && s.Id != serviceId
+            && s.ComponentIds.Count == 0 && components.Contains(s.Id), ct);
+        if (known != components.Count)
+        {
+            return PartnerErrors.Invalid("Un forfait ne peut contenir que des prestations simples de l'établissement.");
+        }
+
+        return serviceId is { } id && await PackageContainingAsync(establishmentId, id, ct) is { } package
+            ? PartnerErrors.Invalid($"Cette prestation fait déjà partie du forfait « {package} » : elle ne peut pas devenir un forfait.")
+            : null;
+    }
+
+    private Task<string?> PackageContainingAsync(Guid establishmentId, Guid serviceId, CancellationToken ct) =>
+        db.Services.Where(s => s.EstablishmentId == establishmentId && s.DeletedAt == null && s.ComponentIds.Contains(serviceId))
+            .Select(s => s.Name).FirstOrDefaultAsync(ct);
 
     private static string? NormalizePerks(IReadOnlyList<string>? perks)
     {

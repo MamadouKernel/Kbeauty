@@ -1,5 +1,6 @@
 using System.Globalization;
 using KekeBeauty.Infrastructure.Persistence;
+using KekeBeauty.Infrastructure.Search;
 using KekeBeauty.Modules.Catalog.Domain;
 using KekeBeauty.Modules.Scheduling.Domain;
 using KekeBeauty.SharedKernel;
@@ -15,8 +16,21 @@ public sealed record BookingContext(
     decimal TotalPrice,
     IReadOnlyList<Resource> Candidates,
     TimeZoneInfo Zone,
-    IReadOnlyDictionary<DayOfWeek, IReadOnlyList<OpenRange>> Hours)
+    IReadOnlyDictionary<DayOfWeek, IReadOnlyList<OpenRange>> Hours,
+    IReadOnlyDictionary<Guid, PackageInfo> Packages)
 {
+    /// <summary>What is booked, as it is today: name, price, duration and content of a package.</summary>
+    public IEnumerable<AppointmentLine> LinesFor(Guid appointmentId, DateTimeOffset now) =>
+        Services.Select(s => new AppointmentLine
+        {
+            AppointmentId = appointmentId,
+            ServiceId = s.Id,
+            NameSnapshot = s.Name,
+            PriceSnapshot = s.EffectivePrice(now),
+            DurationSnapshot = s.DurationMinutes,
+            IncludedSnapshot = Packages.TryGetValue(s.Id, out var package) ? package.Parts.Select(p => p.Name).ToList() : [],
+        });
+
     public BookingRules Rules => new(Establishment.SlotStepMinutes, Establishment.MinLeadMinutes, Establishment.MaxHorizonDays);
 }
 
@@ -40,16 +54,18 @@ public sealed class AvailabilityService(KekeBeautyDbContext db, TimeProvider tim
             .Where(s => s.EstablishmentId == e.Id && s.IsBookable && s.IsVisible && s.DeletedAt == null)
             .OrderBy(s => s.SortOrder)
             .ToListAsync(ct);
+        var packages = await Packages.LoadAsync(db, serviceRows, now, ct);
         var services = serviceRows
             .Select(s => new BookableService(
                 s.Id, s.Name, s.Description, s.EffectivePrice(now), s.PriceType.ToString(), s.CurrencyCode, s.DurationMinutes,
-                s.HasActivePromo(now) ? s.PromoPercent : 0, s.HasActivePromo(now) ? s.PromoEndsAt : null, s.Price, s.PerksList()))
+                s.HasActivePromo(now) ? s.PromoPercent : 0, s.HasActivePromo(now) ? s.PromoEndsAt : null, s.Price, s.PerksList(),
+                packages.GetValueOrDefault(s.Id)))
             .ToList();
         var resources = await db.Resources.AsNoTracking()
             .Where(r => r.EstablishmentId == e.Id && r.IsActive)
             .OrderBy(r => r.CreatedAt).ThenBy(r => r.Id)
             .ToListAsync(ct);
-        var links = await LinksAsync(resources.Select(r => r.Id).ToList(), ct);
+        var links = await LinksAsync(resources.Select(r => r.Id).ToList(), serviceRows, ct);
 
         return new BookingInfo(
             e.Id, e.Name, e.Slug, e.Timezone, e.MaxHorizonDays, e.MinLeadMinutes, services,
@@ -129,11 +145,17 @@ public sealed class AvailabilityService(KekeBeautyDbContext db, TimeProvider tim
             return Result.Failure<BookingContext>(SchedulingErrors.Invalid("Prestation inconnue ou non réservable en ligne."));
         }
 
+        var treatments = services.SelectMany(s => s.IsPackage ? s.ComponentIds : [s.Id]).ToList();
+        if (treatments.Distinct().Count() != treatments.Count)
+        {
+            return Result.Failure<BookingContext>(SchedulingErrors.Invalid("Une prestation choisie est déjà comprise dans un forfait choisi."));
+        }
+
         var resources = await db.Resources.AsNoTracking()
             .Where(r => r.EstablishmentId == e.Id && r.IsActive)
             .OrderBy(r => r.CreatedAt).ThenBy(r => r.Id)
             .ToListAsync(ct);
-        var links = await LinksAsync(resources.Select(r => r.Id).ToList(), ct);
+        var links = await LinksAsync(resources.Select(r => r.Id).ToList(), services, ct);
         var capable = resources
             .Where(r => !links.TryGetValue(r.Id, out var skills) || ids.All(skills.Contains))
             .ToList();
@@ -160,7 +182,7 @@ public sealed class AvailabilityService(KekeBeautyDbContext db, TimeProvider tim
         var now = time.GetUtcNow();
         return Result.Success(new BookingContext(
             e, services, services.Sum(s => s.DurationMinutes), services.Sum(s => s.EffectivePrice(now)), candidates,
-            AppointmentWorkflow.ZoneOf(e.Timezone), hours));
+            AppointmentWorkflow.ZoneOf(e.Timezone), hours, await Packages.LoadAsync(db, services, now, ct)));
     }
 
     /// <summary>Resources free for the exact slot starting at <paramref name="start"/>; empty when the slot is not bookable.</summary>
@@ -197,8 +219,13 @@ public sealed class AvailabilityService(KekeBeautyDbContext db, TimeProvider tim
             context.Rules, context.Zone, time.GetUtcNow());
     }
 
-    private async Task<Dictionary<Guid, List<Guid>>> LinksAsync(List<Guid> resourceIds, CancellationToken ct) =>
+    /// <summary>What each resource performs. Whoever performs every service of a package also performs the package.</summary>
+    private async Task<Dictionary<Guid, List<Guid>>> LinksAsync(List<Guid> resourceIds, IReadOnlyList<Service> services, CancellationToken ct) =>
         (await db.ResourceServiceLinks.AsNoTracking().Where(l => resourceIds.Contains(l.ResourceId)).ToListAsync(ct))
         .GroupBy(l => l.ResourceId)
-        .ToDictionary(g => g.Key, g => g.Select(l => l.ServiceId).ToList());
+        .ToDictionary(g => g.Key, g =>
+        {
+            var skills = g.Select(l => l.ServiceId).ToHashSet();
+            return skills.Union(services.Where(s => s.IsPackage && s.ComponentIds.All(skills.Contains)).Select(s => s.Id)).ToList();
+        });
 }

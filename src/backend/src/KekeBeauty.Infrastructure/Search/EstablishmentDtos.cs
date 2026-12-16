@@ -39,7 +39,8 @@ public sealed record ServiceItem(
     int PromoPercent = 0,
     DateTimeOffset? PromoEndsAt = null,
     decimal EffectivePrice = 0,
-    IReadOnlyList<string>? Perks = null);
+    IReadOnlyList<string>? Perks = null,
+    PackageInfo? Package = null);
 
 /// <summary>Services under a heading; <see cref="Name"/> is null for services without a group.</summary>
 public sealed record ServiceGroupItem(string? Name, IReadOnlyList<ServiceItem> Services);

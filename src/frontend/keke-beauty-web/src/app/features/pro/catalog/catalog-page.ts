@@ -10,6 +10,7 @@ import {
   untracked,
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { LucideArrowDown, LucideArrowUp, LucidePencil, LucideTrash2 } from '@lucide/angular';
 import { InputText } from 'primeng/inputtext';
@@ -23,6 +24,7 @@ import {
   PartnerServiceItem,
   ServiceInput,
 } from '../../../core/partner/partner.service';
+import { PackagePicker } from './package-picker';
 
 const PRICE_TYPES = [
   { value: 'Fixed', label: 'Prix fixe' },
@@ -37,6 +39,7 @@ const PRICE_TYPES = [
     ReactiveFormsModule,
     RouterLink,
     InputText,
+    PackagePicker,
     Select,
     LucideArrowDown,
     LucideArrowUp,
@@ -266,10 +269,19 @@ const PRICE_TYPES = [
                         · {{ group }}
                       }
                     </span>
+                    @if (service.package; as pack) {
+                      <span class="row__meta">
+                        Comprend : {{ partNames(pack.parts) }} · séparément
+                        {{ money(pack.separatePrice, service.currencyCode) }}
+                      </span>
+                    }
                     @if (service.perks && service.perks.length > 0) {
                       <span class="row__meta">Inclus : {{ service.perks.join(' · ') }}</span>
                     }
                   </span>
+                  @if (service.package) {
+                    <span class="tag">Forfait</span>
+                  }
                   @if (service.promoPercent && service.promoPercent > 0) {
                     <span class="tag">Promo −{{ service.promoPercent }} %</span>
                   }
@@ -326,7 +338,15 @@ const PRICE_TYPES = [
         @if (e.isEditable) {
           <section aria-labelledby="form-title">
             <h2 id="form-title">
-              {{ editingId() ? 'Modifier la prestation' : 'Ajouter une prestation' }}
+              {{
+                isPackage()
+                  ? editingId()
+                    ? 'Modifier le forfait'
+                    : 'Ajouter un forfait'
+                  : editingId()
+                    ? 'Modifier la prestation'
+                    : 'Ajouter une prestation'
+              }}
             </h2>
             <form [formGroup]="form" (ngSubmit)="saveService(e)" novalidate>
               <div class="grid">
@@ -424,6 +444,16 @@ const PRICE_TYPES = [
                   <input pInputText id="svc-promo-end" type="date" formControlName="promoEndsAt" />
                 </div>
               </div>
+              @if (plainServices(e); as plain) {
+                @if (plain.length > 1) {
+                  <app-package-picker
+                    [services]="plain"
+                    [selected]="componentIds()"
+                    [price]="price() ?? 0"
+                    (changed)="setComponents(plain, $event)"
+                  />
+                }
+              }
               <div class="field">
                 <label for="svc-description">Description (facultatif)</label>
                 <textarea
@@ -452,13 +482,19 @@ const PRICE_TYPES = [
                 >
               </div>
               <div class="inline">
-                <button class="btn btn-primary" type="submit" [disabled]="busy()">
+                <button
+                  class="btn btn-primary"
+                  type="submit"
+                  [disabled]="busy() || componentIds().length === 1"
+                >
                   {{
                     busy()
                       ? 'Enregistrement…'
                       : editingId()
                         ? 'Enregistrer'
-                        : 'Ajouter la prestation'
+                        : isPackage()
+                          ? 'Ajouter le forfait'
+                          : 'Ajouter la prestation'
                   }}
                 </button>
                 @if (editingId()) {
@@ -510,6 +546,11 @@ export class CatalogPage {
     perksText: [''],
   });
 
+  /** The services of the package being written; empty for a plain service. */
+  protected readonly componentIds = signal<readonly string[]>([]);
+  protected readonly isPackage = computed(() => this.componentIds().length > 0);
+  protected readonly price = toSignal(this.form.controls.price.valueChanges, { initialValue: 0 });
+
   private readonly categoryNames = computed(() =>
     this.categories.hasValue() ? this.categories.value() : [],
   );
@@ -528,6 +569,38 @@ export class CatalogPage {
 
   protected duration(minutes: number): string {
     return formatDuration(minutes);
+  }
+
+  protected money(amount: number, currency: string): string {
+    return formatMoney(amount, currency);
+  }
+
+  protected partNames(parts: readonly { name: string }[]): string {
+    return parts.map((p) => p.name).join(' + ');
+  }
+
+  /** What a package may contain: the other services, packages excepted. */
+  protected plainServices(detail: PartnerEstablishmentDetail): PartnerServiceItem[] {
+    return detail.services.filter((s) => !s.package && s.id !== this.editingId());
+  }
+
+  /** The duration follows the content until the owner changes it; a package always has a fixed price. */
+  protected setComponents(services: readonly PartnerServiceItem[], ids: readonly string[]): void {
+    this.componentIds.set(ids);
+    if (ids.length > 0) {
+      const minutes = services
+        .filter((s) => ids.includes(s.id))
+        .reduce((sum, s) => sum + s.durationMinutes, 0);
+      this.form.patchValue({ durationMinutes: minutes, priceType: 'Fixed' });
+      this.form.controls.priceType.disable();
+    } else {
+      this.form.controls.priceType.enable();
+    }
+  }
+
+  private restoreComponents(ids: readonly string[]): void {
+    this.componentIds.set(ids);
+    this.form.controls.priceType[ids.length > 0 ? 'disable' : 'enable']();
   }
 
   protected priceLabel(service: PartnerServiceItem): string {
@@ -572,6 +645,7 @@ export class CatalogPage {
       promoEndsAt: service.promoEndsAt ? service.promoEndsAt.slice(0, 10) : '',
       perksText: (service.perks ?? []).join('\n'),
     });
+    this.restoreComponents(service.package?.parts.map((p) => p.id) ?? []);
   }
 
   protected cancelEdit(detail: PartnerEstablishmentDetail): void {
@@ -581,7 +655,7 @@ export class CatalogPage {
 
   protected async saveService(detail: PartnerEstablishmentDetail): Promise<void> {
     this.form.markAllAsTouched();
-    if (this.form.invalid) {
+    if (this.form.invalid || this.componentIds().length === 1) {
       return;
     }
 
@@ -603,6 +677,7 @@ export class CatalogPage {
       promoPercent: Number(value.promoPercent || 0),
       promoEndsAt: value.promoEndsAt ? `${value.promoEndsAt}T23:59:59Z` : null,
       perks,
+      componentIds: [...this.componentIds()],
     };
     const editing = this.editingId();
     await this.run(async () => {
@@ -686,6 +761,7 @@ export class CatalogPage {
       promoEndsAt: '',
       perksText: '',
     });
+    this.restoreComponents([]);
   }
 
   private async run(action: () => Promise<unknown>): Promise<void> {

@@ -42,7 +42,8 @@ public sealed record PartnerServiceItem(
     int PromoPercent = 0,
     DateTimeOffset? PromoEndsAt = null,
     decimal EffectivePrice = 0,
-    IReadOnlyList<string>? Perks = null);
+    IReadOnlyList<string>? Perks = null,
+    KekeBeauty.Infrastructure.Search.PackageInfo? Package = null);
 
 public sealed record PartnerGroupItem(Guid Id, string Name);
 
@@ -90,7 +91,8 @@ public sealed record ServiceInput(
     bool IsVisible,
     int PromoPercent = 0,
     DateTimeOffset? PromoEndsAt = null,
-    IReadOnlyList<string>? Perks = null);
+    IReadOnlyList<string>? Perks = null,
+    IReadOnlyList<Guid>? ComponentIds = null);
 
 public sealed record GroupInput(string Name);
 

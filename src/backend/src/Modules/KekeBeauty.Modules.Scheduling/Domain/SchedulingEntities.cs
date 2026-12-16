@@ -141,6 +141,9 @@ public sealed class AppointmentLine : Entity
     public required string NameSnapshot { get; init; }
     public required decimal PriceSnapshot { get; init; }
     public required int DurationSnapshot { get; init; }
+
+    /// <summary>What the package contained when it was booked; empty for a plain service.</summary>
+    public List<string> IncludedSnapshot { get; init; } = [];
 }
 
 public sealed class AppointmentStatusHistory : Entity

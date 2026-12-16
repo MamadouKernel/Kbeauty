@@ -55,7 +55,13 @@ public sealed class Service : Entity
     public int PromoPercent { get; set; }
     public DateTimeOffset? PromoEndsAt { get; set; }
     public string? Perks { get; set; }
+
+    /// <summary>The services a package brings together under one price and one duration; empty for a plain service.</summary>
+    public List<Guid> ComponentIds { get; set; } = [];
+
     public DateTimeOffset? DeletedAt { get; set; }
+
+    public bool IsPackage => ComponentIds.Count > 0;
 
     public bool HasActivePromo(DateTimeOffset now) =>
         PromoPercent is > 0 and <= 90 && (PromoEndsAt is null || PromoEndsAt > now);

@@ -11773,6 +11773,7 @@ export interface components {
       durationMinutes: number;
       /** Format: uuid */
       serviceId?: null | string;
+      included?: null | string[];
     };
     AppointmentPaymentDto: {
       /** Format: uuid */
@@ -11876,6 +11877,7 @@ export interface components {
        */
       originalPrice: number;
       perks?: null | string[];
+      package?: null | components['schemas']['PackageInfo'];
     };
     BookingInfo: {
       /** Format: uuid */
@@ -12738,6 +12740,16 @@ export interface components {
     OrderInput: {
       ids: string[];
     };
+    PackageInfo: {
+      parts: components['schemas']['PackagePart'][];
+      /** Format: double */
+      separatePrice: number;
+    };
+    PackagePart: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+    };
     PageOfOfAdminEstablishmentDto: {
       items: components['schemas']['AdminEstablishmentDto'][];
       /** Format: int32 */
@@ -13021,6 +13033,7 @@ export interface components {
        */
       effectivePrice: number;
       perks?: null | string[];
+      package?: null | components['schemas']['PackageInfo'];
     };
     PartnerServiceRevenueRow: {
       serviceName: string;
@@ -13557,6 +13570,7 @@ export interface components {
       /** Format: date-time */
       promoEndsAt?: null | string;
       perks?: null | string[];
+      componentIds?: null | string[];
     };
     ServiceItem: {
       /** Format: uuid */
@@ -13582,6 +13596,7 @@ export interface components {
        */
       effectivePrice: number;
       perks?: null | string[];
+      package?: null | components['schemas']['PackageInfo'];
     };
     ServicePaymentInfo: {
       /** Format: date-time */

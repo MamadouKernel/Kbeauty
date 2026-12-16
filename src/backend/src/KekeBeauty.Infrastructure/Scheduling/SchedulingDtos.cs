@@ -13,7 +13,8 @@ public sealed record BookableService(
     int PromoPercent = 0,
     DateTimeOffset? PromoEndsAt = null,
     decimal OriginalPrice = 0,
-    IReadOnlyList<string>? Perks = null);
+    IReadOnlyList<string>? Perks = null,
+    KekeBeauty.Infrastructure.Search.PackageInfo? Package = null);
 
 public sealed record ResourceDto(Guid Id, string Name, bool IsActive, IReadOnlyList<Guid> ServiceIds);
 
@@ -63,7 +64,8 @@ public sealed record BookingQuote(
     string CurrencyCode,
     KekeBeauty.Infrastructure.Billing.PaymentQuote? Payment);
 
-public sealed record AppointmentLineDto(string Name, decimal Price, int DurationMinutes, Guid? ServiceId = null);
+/// <summary><c>Included</c>: what the package contained when it was booked; empty for a plain service.</summary>
+public sealed record AppointmentLineDto(string Name, decimal Price, int DurationMinutes, Guid? ServiceId = null, IReadOnlyList<string>? Included = null);
 
 public sealed record AppointmentDto(
     Guid Id,

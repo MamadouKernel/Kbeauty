@@ -117,6 +117,7 @@ public sealed class PartnerEstablishmentService(KekeBeautyDbContext db, IConfigu
 
         var now = time.GetUtcNow();
         var (_, features) = await entitlements.EffectiveAsync(id, ct);
+        var packages = await Packages.LoadAsync(db, services, now, ct);
         return new PartnerEstablishmentDetail(
             e.Id, e.Slug, e.Name, e.Status.ToString(), PartnerSupport.IsEditable(e.Status),
             e.Description, e.CustomerServicePhone, e.Email,
@@ -125,7 +126,8 @@ public sealed class PartnerEstablishmentService(KekeBeautyDbContext db, IConfigu
             hours,
             groups,
             services.Select(s => new PartnerServiceItem(s.Id, s.GroupId, s.CategoryId, s.Name, s.Description, s.Price, s.PriceType.ToString(),
-                s.CurrencyCode, s.DurationMinutes, s.IsBookable, s.IsVisible, s.PromoPercent, s.PromoEndsAt, s.EffectivePrice(now), s.PerksList())).ToList(),
+                s.CurrencyCode, s.DurationMinutes, s.IsBookable, s.IsVisible, s.PromoPercent, s.PromoEndsAt, s.EffectivePrice(now), s.PerksList(),
+                packages.GetValueOrDefault(s.Id))).ToList(),
             media,
             features.MaxMedia,
             review is null ? null : new ReviewInfo(review.Status.ToString(), review.Comment, review.SubmittedAt, review.ReviewedAt),

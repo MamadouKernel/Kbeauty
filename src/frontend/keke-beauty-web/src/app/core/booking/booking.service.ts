@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type { components } from '../api/api.generated';
+import { linesText } from './packages';
 
 type Schemas = components['schemas'];
 
@@ -149,7 +150,7 @@ export class BookingService {
     };
     const esc = (v: string) =>
       v.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
-    const services = a.lines.map((l) => l.name).join(', ');
+    const services = linesText(a.lines);
     const desc = [
       `Prestations : ${services}`,
       `Total : ${a.totalPrice} ${a.currencyCode}`,

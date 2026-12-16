@@ -10,6 +10,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { problemMessage } from '../../core/auth/auth.models';
 import { formatInZone } from '../../core/booking/booking.service';
+import { linesText } from '../../core/booking/packages';
 import { formatMoney } from '../../core/format/format';
 import { MOBILE_MONEY_LABELS } from '../../core/format/payment-methods';
 import {
@@ -470,7 +471,7 @@ export class TeamPortal {
   }
 
   protected summary(a: TeamAppointment): string {
-    return a.lines.map((l) => l.name).join(', ');
+    return linesText(a.lines);
   }
 
   protected money(amount: number): string {

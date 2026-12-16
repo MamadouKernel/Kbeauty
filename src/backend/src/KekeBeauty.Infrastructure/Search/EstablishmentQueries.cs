@@ -183,12 +183,14 @@ public sealed class EstablishmentQueries(KekeBeautyDbContext db, IConfiguration 
             .ToListAsync(ct);
 
         var now = time.GetUtcNow();
+        var packages = await Packages.LoadAsync(db, services, now, ct);
         ServiceItem ToItem(Service s) =>
             new(s.Id, s.Name, s.Description, s.Price, s.PriceType.ToString(), s.CurrencyCode, s.DurationMinutes,
                 s.HasActivePromo(now) ? s.PromoPercent : 0,
                 s.HasActivePromo(now) ? s.PromoEndsAt : null,
                 s.EffectivePrice(now),
-                s.PerksList());
+                s.PerksList(),
+                packages.GetValueOrDefault(s.Id));
 
         var serviceGroups = new List<ServiceGroupItem>();
         var ungrouped = services.Where(s => s.GroupId is null).Select(ToItem).ToList();

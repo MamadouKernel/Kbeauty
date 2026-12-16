@@ -19,10 +19,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { problemMessage } from '../../core/auth/auth.models';
 import {
   Appointment,
+  BookableService,
   BookingService,
   formatInZone,
   isoDay,
 } from '../../core/booking/booking.service';
+import { coveredBy, toggleChoice } from '../../core/booking/packages';
 import { formatDuration, formatMoney } from '../../core/format/format';
 import { GrowthService } from '../../core/growth/growth.service';
 import { RealtimeConnection, RealtimeService } from '../../core/realtime/realtime.service';
@@ -121,6 +123,10 @@ function isCreditRefusal(error: unknown): boolean {
       &:has(input:checked) {
         border-color: var(--kb-primary-600);
         background: var(--kb-primary-50);
+      }
+      &:has(input:disabled) {
+        opacity: 0.65;
+        cursor: not-allowed;
       }
       &:has(input:focus-visible) {
         outline: 3px solid var(--kb-primary-400);
@@ -350,10 +356,12 @@ function isCreditRefusal(error: unknown): boolean {
             <fieldset class="choices">
               <legend class="visually-hidden">Prestations</legend>
               @for (service of i.services; track service.id) {
+                @let pack = covering(service);
                 <label class="choice">
                   <input
                     type="checkbox"
                     [checked]="selectedServiceIds().includes(service.id)"
+                    [disabled]="pack !== null"
                     (change)="toggleService(service.id)"
                   />
                   <span>
@@ -364,6 +372,17 @@ function isCreditRefusal(error: unknown): boolean {
                       }
                     </strong>
                     <small>{{ duration(service.durationMinutes) }}</small>
+                    @if (pack) {
+                      <small>Déjà compris dans « {{ pack }} »</small>
+                    }
+                    @if (service.package; as content) {
+                      <small>
+                        Forfait : {{ partNames(content.parts) }}
+                        @if (content.separatePrice > service.price) {
+                          · {{ money(content.separatePrice, service.currencyCode) }} séparément
+                        }
+                      </small>
+                    }
                     @if (service.perks && service.perks.length > 0) {
                       <small>Inclus : {{ service.perks.join(' · ') }}</small>
                     }
@@ -785,14 +804,21 @@ export class BookingPage {
   }
 
   protected toggleService(id: string): void {
-    this.selectedServiceIds.update((ids) =>
-      ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id],
-    );
+    const services = this.info.hasValue() ? this.info.value().services : [];
+    this.selectedServiceIds.update((ids) => toggleChoice(services, ids, id));
     if (this.resourceId() && !this.candidates().some((r) => r.id === this.resourceId())) {
       this.resourceId.set(null);
     }
 
     this.resetSlot();
+  }
+
+  protected covering(service: BookableService): string | null {
+    return coveredBy(service, this.chosenServices());
+  }
+
+  protected partNames(parts: readonly { name: string }[]): string {
+    return parts.map((p) => p.name).join(' + ');
   }
 
   protected chooseResource(id: string | null): void {

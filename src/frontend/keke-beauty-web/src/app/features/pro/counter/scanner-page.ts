@@ -11,6 +11,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { problemMessage } from '../../../core/auth/auth.models';
+import { linesText } from '../../../core/booking/packages';
 import { formatMoney } from '../../../core/format/format';
 import { AgendaService, type PassCheck } from '../../../core/partner/agenda.service';
 
@@ -135,14 +136,7 @@ interface Detector {
             </dd>
             <dt>Prestations</dt>
             <dd>
-              @for (l of r.lines; track $index) {
-                <span
-                  >{{ l.name }}
-                  @if (!$last) {
-                    ,
-                  }
-                </span>
-              }
+              {{ services(r.lines) }}
             </dd>
             <dt>Total</dt>
             <dd>{{ money(r.totalPrice, r.currencyCode) }}{{ r.isPaid ? ' · payé' : '' }}</dd>
@@ -179,6 +173,8 @@ export class ProScanner {
   constructor() {
     inject(DestroyRef).onDestroy(() => this.release());
   }
+
+  protected readonly services = linesText;
 
   protected money(amount: number, currency: string): string {
     return formatMoney(amount, currency);

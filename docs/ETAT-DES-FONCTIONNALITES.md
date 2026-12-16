@@ -3,7 +3,7 @@
 Situation au 18 octobre 2026, par exigence du cahier des charges (`PRD_Keke_Beauty.md`).
 Légende : ✅ implémenté et testé · 🟡 implémenté, avec une réserve (ce qui n'a pas pu être vérifié est dit) · ⏸ implémenté mais **désactivé** volontairement · ❌ non implémenté.
 
-Tests (16 décembre 2026) : 327 unitaires + 258 d'intégration (PostgreSQL et Redis réels) + 228 Vitest + **environ 160 tests de bout en bout** dans un vrai navigateur (ordinateur et téléphone), dont 30 attaques rejouées (`docs/PENTEST.md`).
+Tests (16 décembre 2026) : 327 unitaires + 261 d'intégration (PostgreSQL et Redis réels) + 234 Vitest + **environ 160 tests de bout en bout** dans un vrai navigateur (ordinateur et téléphone), dont 30 attaques rejouées (`docs/PENTEST.md`).
 
 ## Écarts assumés par rapport au cahier des charges
 
@@ -62,6 +62,7 @@ Tests (16 décembre 2026) : 327 unitaires + 258 d'intégration (PostgreSQL et Re
 | Exigence | État | Remarque |
 |---|---|---|
 | ONB-01 à 04, SVC-01 à 03, AGD-01 à 08 | ✅ | Galerie photos **et vidéos** |
+| Forfaits de plusieurs prestations | ✅ | Le salon réunit 2 à 6 de ses prestations à un prix et une durée uniques (`/pro/etablissements/{id}/prestations`). La fiche et la réservation montrent le contenu et le prix des prestations prises séparément ; une prestation déjà comprise ne peut pas être réservée en plus. Seule une personne qui sait faire toutes les prestations reçoit le forfait. Le contenu est figé dans le rendez-vous (agenda, équipe, passe, « Mes rendez-vous »). Paiement, promotions, points et cartes cadeaux s'appliquent comme pour une prestation |
 | Formules, avantages et promotions d'un salon | ✅ | Chaque prestation ou forfait d'un salon peut définir une **promotion en pourcentage** (1 à 90 %, date de fin facultative) et une liste d'**éléments inclus / avantages de la formule** (affichés sur la fiche publique et au moment de la réservation, avec application automatique du tarif remisé au rendez-vous) |
 | Moyens de paiement de l'établissement | ✅ | Espèces et jusqu'à 4 comptes Mobile Money (opérateur, numéro, titulaire), page « Moyens de paiement » |
 | Finances détaillées, reçus PDF et export comptable CSV | ✅ | Page `/pro/etablissements/{id}/finances` : indicateurs sur la période (CA brut, encaissements en ligne nets, espèces et Mobile Money sur place, pourboires, commissions équipe, reversements), répartition par prestation et par moyen de règlement, **export comptable CSV** (`finances.csv`, protégé contre l'injection de formules), **reçu PDF de prestation** (`appointments/{id}/receipt.pdf`) et **bordereau PDF de reversement** (`payouts/{id}/receipt.pdf`) |

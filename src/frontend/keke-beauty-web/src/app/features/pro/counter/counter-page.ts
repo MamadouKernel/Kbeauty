@@ -10,10 +10,11 @@ import {
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { problemMessage } from '../../../core/auth/auth.models';
+import { coveredBy, toggleChoice } from '../../../core/booking/packages';
 import { formatMoney } from '../../../core/format/format';
 import { MOBILE_MONEY_LABELS } from '../../../core/format/payment-methods';
 import { AgendaService, type PartnerAppointment } from '../../../core/partner/agenda.service';
-import { PartnerService } from '../../../core/partner/partner.service';
+import { PartnerService, type PartnerServiceItem } from '../../../core/partner/partner.service';
 
 /**
  * `/pro/etablissements/:id/comptoir` — a client who walks in without an account: the salon records the appointment itself.
@@ -58,12 +59,17 @@ import { PartnerService } from '../../../core/partner/partner.service';
       gap: 0.625rem;
       min-height: 2.75rem;
     }
+    label.check small {
+      display: block;
+      color: var(--kb-ink-muted);
+    }
     label.check input {
       width: 1.25rem;
       height: 1.25rem;
       accent-color: var(--kb-primary-600);
     }
     .price {
+      flex: none;
       margin-left: auto;
       color: var(--kb-ink-muted);
       font-size: var(--fs-sm);
@@ -126,10 +132,22 @@ import { PartnerService } from '../../../core/partner/partner.service';
             <legend>Prestations</legend>
             @for (s of services(); track s.id) {
               <label class="check">
-                <input type="checkbox" [checked]="selected().has(s.id)" (change)="toggle(s.id)" />
-                <span>{{ s.name }}</span>
+                <input
+                  type="checkbox"
+                  [checked]="selected().has(s.id)"
+                  [disabled]="covering(s) !== null"
+                  (change)="toggle(s.id)"
+                />
+                <span>
+                  {{ s.name }}
+                  @if (s.package; as pack) {
+                    <small>{{ partNames(pack.parts) }}</small>
+                  } @else if (covering(s); as pack) {
+                    <small>Déjà compris dans « {{ pack }} »</small>
+                  }
+                </span>
                 <span class="price"
-                  >{{ s.durationMinutes }} min · {{ money(s.price, s.currencyCode) }}</span
+                  >{{ s.durationMinutes }} min · {{ money(priceOf(s), s.currencyCode) }}</span
                 >
               </label>
             } @empty {
@@ -240,7 +258,7 @@ export class ProCounter {
   protected readonly total = computed(() =>
     this.services()
       .filter((s) => this.selected().has(s.id))
-      .reduce((sum, s) => sum + s.price, 0),
+      .reduce((sum, s) => sum + this.priceOf(s), 0),
   );
   protected readonly currency = computed(() => this.services()[0]?.currencyCode ?? 'XOF');
 
@@ -257,12 +275,23 @@ export class ProCounter {
   }
 
   protected toggle(serviceId: string): void {
-    const next = new Set(this.selected());
-    if (!next.delete(serviceId)) {
-      next.add(serviceId);
-    }
+    this.selected.update((ids) => new Set(toggleChoice(this.services(), [...ids], serviceId)));
+  }
 
-    this.selected.set(next);
+  /** The price of today, promotion included: the one the server records. */
+  protected priceOf(service: PartnerServiceItem): number {
+    return service.effectivePrice ?? service.price;
+  }
+
+  protected covering(service: PartnerServiceItem): string | null {
+    return coveredBy(
+      service,
+      this.services().filter((s) => this.selected().has(s.id)),
+    );
+  }
+
+  protected partNames(parts: readonly { name: string }[]): string {
+    return parts.map((p) => p.name).join(' + ');
   }
 
   protected another(): void {

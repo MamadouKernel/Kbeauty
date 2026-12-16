@@ -1720,6 +1720,11 @@ namespace KekeBeauty.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("category_id");
 
+                    b.PrimitiveCollection<List<Guid>>("ComponentIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("component_ids");
+
                     b.Property<string>("CurrencyCode")
                         .IsRequired()
                         .HasMaxLength(3)
@@ -2921,6 +2926,11 @@ namespace KekeBeauty.Infrastructure.Persistence.Migrations
                     b.Property<int>("DurationSnapshot")
                         .HasColumnType("integer")
                         .HasColumnName("duration_snapshot");
+
+                    b.PrimitiveCollection<List<string>>("IncludedSnapshot")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("included_snapshot");
 
                     b.Property<string>("NameSnapshot")
                         .IsRequired()

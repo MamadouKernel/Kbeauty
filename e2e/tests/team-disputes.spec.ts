@@ -144,7 +144,7 @@ test.describe('Finances & formulas (lot 5)', () => {
       .getByLabel(/Éléments inclus \/ avantages de la formule/)
       .fill('Coiffure complète\nMaquillage soirée');
     await page.getByRole('button', { name: 'Ajouter la prestation' }).click();
-    await expect(page.getByText('Forfait Mariée Royale')).toBeVisible();
+    await expect(page.getByRole('listitem').getByText('Forfait Mariée Royale')).toBeVisible();
     await expect(page.getByText('Promo −20 %')).toBeVisible();
     await expect(page.getByText('Inclus : Coiffure complète · Maquillage soirée')).toBeVisible();
 

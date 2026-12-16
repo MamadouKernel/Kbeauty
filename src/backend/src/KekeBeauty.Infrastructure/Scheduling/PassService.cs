@@ -107,7 +107,7 @@ public sealed class PassService(KekeBeautyDbContext db, IDataProtectionProvider 
             : null;
         var resource = await db.Resources.AsNoTracking().Where(r => r.Id == appointment.ResourceId).Select(r => r.Name).FirstOrDefaultAsync(ct);
         var lines = await db.AppointmentLines.AsNoTracking().Where(l => l.AppointmentId == id)
-            .Select(l => new AppointmentLineDto(l.NameSnapshot, l.PriceSnapshot, l.DurationSnapshot)).ToListAsync(ct);
+            .Select(l => new AppointmentLineDto(l.NameSnapshot, l.PriceSnapshot, l.DurationSnapshot, null, l.IncludedSnapshot)).ToListAsync(ct);
         var zoneId = await db.Establishments.AsNoTracking().Where(e => e.Id == establishmentId).Select(e => e.Timezone).FirstAsync(ct);
         var zone = AppointmentWorkflow.ZoneOf(zoneId);
         var now = time.GetUtcNow();

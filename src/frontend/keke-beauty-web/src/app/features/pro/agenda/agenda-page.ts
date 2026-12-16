@@ -15,6 +15,7 @@ import { RouterLink } from '@angular/router';
 import { LucideBellRing } from '@lucide/angular';
 import { problemMessage } from '../../../core/auth/auth.models';
 import { APPOINTMENT_STATUS, formatInZone } from '../../../core/booking/booking.service';
+import { linesText } from '../../../core/booking/packages';
 import { formatMoney } from '../../../core/format/format';
 import { MOBILE_MONEY_LABELS } from '../../../core/format/payment-methods';
 import { AgendaService, PartnerAppointment } from '../../../core/partner/agenda.service';
@@ -729,7 +730,7 @@ export class AgendaPage {
       a.giftCardAmount > 0
         ? ` · carte cadeau ${formatMoney(a.giftCardAmount, a.currencyCode)}, reste ${formatMoney(a.amountDue, a.currencyCode)}`
         : '';
-    return `${a.lines.map((l) => l.name).join(', ')} · ${formatMoney(a.totalPrice, a.currencyCode)}${card}`;
+    return `${linesText(a.lines)} · ${formatMoney(a.totalPrice, a.currencyCode)}${card}`;
   }
 
   protected hasStarted(a: PartnerAppointment): boolean {

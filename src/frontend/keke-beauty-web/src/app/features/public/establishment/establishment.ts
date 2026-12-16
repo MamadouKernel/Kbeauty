@@ -365,6 +365,9 @@ function minutes(time: string): number {
     .service strong {
       font-weight: 600;
     }
+    .service .chip {
+      margin-left: 0.5rem;
+    }
     .service small {
       display: block;
       color: var(--kb-ink-muted);
@@ -594,10 +597,25 @@ function minutes(time: string): number {
                     <div class="service">
                       <div>
                         <strong>{{ service.name }}</strong>
+                        @if (service.package) {
+                          <span class="chip">Forfait</span>
+                        }
                         @if (service.promoPercent && service.promoPercent > 0) {
                           <span class="chip">Promo −{{ service.promoPercent }} %</span>
                         }
                         <small>{{ duration(service.durationMinutes) }}</small>
+                        @if (service.package; as pack) {
+                          <small>
+                            Comprend :
+                            @for (part of pack.parts; track part.id) {
+                              {{ part.name }}{{ $last ? '' : ' + ' }}
+                            }
+                            @if (pack.separatePrice > (service.effectivePrice ?? service.price)) {
+                              · {{ price(pack.separatePrice, 'Fixed', service.currencyCode) }}
+                              séparément
+                            }
+                          </small>
+                        }
                         @if (service.perks && service.perks.length > 0) {
                           <small>Inclus : {{ service.perks.join(' · ') }}</small>
                         }

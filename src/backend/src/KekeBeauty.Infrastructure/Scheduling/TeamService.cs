@@ -165,7 +165,7 @@ public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time)
         var ids = appointments.Select(a => a.Id).ToList();
         var lines = (await db.AppointmentLines.AsNoTracking().Where(l => ids.Contains(l.AppointmentId)).ToListAsync(ct))
             .GroupBy(l => l.AppointmentId)
-            .ToDictionary(g => g.Key, g => (IReadOnlyList<AppointmentLineDto>)g.Select(l => new AppointmentLineDto(l.NameSnapshot, l.PriceSnapshot, l.DurationSnapshot)).ToList());
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<AppointmentLineDto>)g.Select(l => new AppointmentLineDto(l.NameSnapshot, l.PriceSnapshot, l.DurationSnapshot, null, l.IncludedSnapshot)).ToList());
         var clientIds = appointments.Where(a => a.ClientUserId != null).Select(a => a.ClientUserId!.Value).Distinct().ToList();
         var names = await db.Users.AsNoTracking().Where(u => clientIds.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => $"{u.FirstName} {u.LastName}".Trim(), ct);

@@ -135,17 +135,7 @@ public sealed class BookingService(
                 CreatedAt = now,
             };
             db.Appointments.Add(appointment);
-            foreach (var service in context.Services)
-            {
-                db.AppointmentLines.Add(new AppointmentLine
-                {
-                    AppointmentId = appointment.Id,
-                    ServiceId = service.Id,
-                    NameSnapshot = service.Name,
-                    PriceSnapshot = service.EffectivePrice(now),
-                    DurationSnapshot = service.DurationMinutes,
-                });
-            }
+            db.AppointmentLines.AddRange(context.LinesFor(appointment.Id, now));
 
             db.AppointmentHistory.Add(new AppointmentStatusHistory
             {
@@ -594,7 +584,7 @@ public sealed class BookingService(
             .ToDictionaryAsync(r => r.Id, r => r.Name, ct);
         var lines = (await db.AppointmentLines.AsNoTracking().Where(l => appointmentIds.Contains(l.AppointmentId)).ToListAsync(ct))
             .GroupBy(l => l.AppointmentId)
-            .ToDictionary(g => g.Key, g => (IReadOnlyList<AppointmentLineDto>)g.Select(l => new AppointmentLineDto(l.NameSnapshot, l.PriceSnapshot, l.DurationSnapshot, l.ServiceId)).ToList());
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<AppointmentLineDto>)g.Select(l => new AppointmentLineDto(l.NameSnapshot, l.PriceSnapshot, l.DurationSnapshot, l.ServiceId, l.IncludedSnapshot)).ToList());
 
         var now = time.GetUtcNow();
         var moves = await db.AppointmentHistory.AsNoTracking()
