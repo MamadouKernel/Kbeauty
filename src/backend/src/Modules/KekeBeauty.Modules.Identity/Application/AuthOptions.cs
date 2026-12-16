@@ -44,6 +44,12 @@ public sealed class AuthOptions
 
     public int RefreshTokenDays { get; init; } = 30;
     public int TrustedDeviceDays { get; init; } = 30;
+
+    /// <summary>
+    /// How long a refresh token just replaced is still accepted: the answer carrying the new one may be lost on a mobile network, and two tabs
+    /// may refresh at the same moment. Later than that, a replaced token coming back is treated as stolen.
+    /// </summary>
+    public int RefreshReuseGraceSeconds { get; init; } = 60;
     public int MaxFailedLogins { get; init; } = 5;
     public int LockoutMinutes { get; init; } = 15;
 

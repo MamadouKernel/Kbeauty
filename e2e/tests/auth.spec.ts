@@ -74,6 +74,34 @@ test.describe('Accounts', () => {
     await expect(page.getByRole('alert')).toHaveText(known);
   });
 
+  test('a lost connection does not sign anybody out, and two tabs may refresh together', async ({
+    browser,
+    baseURL,
+    request,
+  }) => {
+    // Without the service worker, which would make the calls itself, out of reach of the simulated outage.
+    const page = await (await browser.newContext({ baseURL, locale: 'fr-FR', serviceWorkers: 'block' })).newPage();
+    const account = await createAccount(request, 'Client');
+    await signIn(page, account);
+    const menu = page.getByRole('button', { name: /Menu du compte de Awa/ });
+    await expect(menu).toBeVisible();
+
+    // The network is down while the page starts: the session comes back by itself with the network.
+    await page.route('**/api/v1/auth/refresh', (route) => route.abort());
+    await page.goto('/');
+    await expect(menu).toHaveCount(0);
+    await page.unroute('**/api/v1/auth/refresh');
+    await expect(menu).toBeVisible({ timeout: 10_000 });
+
+    // The server handled the refresh but its answer was lost: the next page load repeats it with the old cookie.
+    const [before] = await page.context().cookies(`${new URL(page.url()).origin}/api/v1/auth`).then((all) => all.filter((c) => c.name === 'kb_rt'));
+    await page.goto('/tarifs');
+    await expect(menu).toBeVisible();
+    await page.context().addCookies([before]);
+    await page.goto('/');
+    await expect(menu).toBeVisible();
+  });
+
   test('protected pages send a visitor to the sign-in page', async ({ page }) => {
     for (const path of ['/compte', '/compte/rendez-vous', '/pro', '/admin']) {
       await page.goto(path);

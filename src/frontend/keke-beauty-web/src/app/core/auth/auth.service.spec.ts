@@ -91,6 +91,45 @@ describe('AuthService', () => {
     expect(localStorage.getItem('kb_session')).toBeNull();
   });
 
+  it.each([
+    ['the connection drops', 0],
+    ['too many requests', 429],
+    ['the server restarts', 502],
+  ])('stays signed in when %s during a refresh', async (_case, status) => {
+    await signIn();
+
+    const refreshed = auth.refresh();
+    const request = http.expectOne('/api/v1/auth/refresh');
+    if (status === 0) {
+      request.error(new ProgressEvent('error'));
+    } else {
+      request.flush(null, { status, statusText: 'x' });
+    }
+
+    expect(await refreshed).toBe(false);
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(localStorage.getItem('kb_session')).toBe('1');
+  });
+
+  it('restores the session by itself once the network is back', async () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem('kb_session', '1');
+      const restored = auth.restore();
+      http.expectOne('/api/v1/auth/refresh').error(new ProgressEvent('error'));
+      await restored;
+      expect(auth.isAuthenticated()).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(2_000);
+      http.expectOne('/api/v1/auth/refresh').flush(SESSION);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(auth.isAuthenticated()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shares one request between concurrent refreshes (rotation would otherwise revoke the session)', async () => {
     const first = auth.refresh();
     const second = auth.refresh();

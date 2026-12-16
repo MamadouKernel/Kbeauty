@@ -1,4 +1,4 @@
-import { HttpClient, httpResource } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -14,6 +14,9 @@ import {
 
 /** Non-sensitive hint that a refresh cookie probably exists, so visitors do not trigger a pointless 401. */
 const SESSION_HINT_KEY = 'kb_session';
+
+/** Waits before trying again to restore a session that the network, not the server, refused. */
+const RESTORE_RETRIES_MS = [2_000, 5_000, 15_000, 30_000];
 
 interface PendingChallenge {
   readonly status: ChallengeStatus;
@@ -48,9 +51,22 @@ export class AuthService {
 
   /** Restores a previous session at startup, if the browser remembers one. */
   async restore(): Promise<void> {
-    if (readHint()) {
-      await this.refresh();
+    if (readHint() && !(await this.refresh())) {
+      this.retryRestore(0);
     }
+  }
+
+  /** The start of the application does not wait for this: the page shows as signed out until the network is back. */
+  private retryRestore(attempt: number): void {
+    if (!readHint() || attempt >= RESTORE_RETRIES_MS.length) {
+      return;
+    }
+
+    setTimeout(async () => {
+      if (!this.isAuthenticated() && !this.challenge() && !(await this.refresh())) {
+        this.retryRestore(attempt + 1);
+      }
+    }, RESTORE_RETRIES_MS[attempt]);
   }
 
   /** Single-flight refresh: concurrent callers share one request (rotation would revoke duplicates). */
@@ -174,8 +190,11 @@ export class AuthService {
     try {
       this.accept(await firstValueFrom(this.http.post<AuthResponse>('/api/v1/auth/refresh', {})));
       return true;
-    } catch {
-      this.clear();
+    } catch (error) {
+      // Only the server can end a session. A lost connection, a busy or restarting server say nothing about it: keep it and try again later.
+      if (error instanceof HttpErrorResponse && (error.status === 401 || error.status === 403)) {
+        this.clear();
+      }
       return false;
     }
   }

@@ -41,7 +41,7 @@ public sealed class AccountService(IIdentityDbContext db, TimeProvider time)
             .OrderByDescending(t => t.SessionStartedAt)
             .ToListAsync(ct);
 
-        return active
+        return active.DistinctBy(t => t.SessionId)
             .Select(t => new SessionDto(t.SessionId, t.SessionStartedAt, t.DeviceInfo, t.IpAddress, t.SessionId == currentSessionId))
             .ToList();
     }

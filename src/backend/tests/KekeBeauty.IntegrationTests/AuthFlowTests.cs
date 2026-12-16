@@ -370,9 +370,44 @@ public sealed partial class AuthFlowTests(ApiFixture api)
         var rotated = await client.SendAsync(RefreshWith(firstCookie));
         rotated.StatusCode.Should().Be(HttpStatusCode.OK);
         var secondCookie = RefreshCookieOf(rotated);
+        api.Clock.Advance(TimeSpan.FromMinutes(2));
 
         (await client.SendAsync(RefreshWith(firstCookie))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await client.SendAsync(RefreshWith(secondCookie))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task A_refresh_whose_answer_was_lost_can_be_repeated_but_not_after_signing_out()
+    {
+        using var client = api.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var email = NewEmail();
+        await RegisterAsync(client, email);
+        var challenge = await LoginAsync(client, email);
+        var opened = await client.PostAsJsonAsync("/api/v1/auth/complete-login", new ChallengeRequest(challenge.ChallengeToken));
+        var firstCookie = RefreshCookieOf(opened);
+
+        Task<HttpResponseMessage> PostWith(string path, string cookie)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/auth/{path}");
+            request.Headers.Add("Cookie", $"kb_rt={cookie}");
+            return client.SendAsync(request);
+        }
+
+        // The answer is lost (or another tab refreshed at the same moment): the browser comes back with the same cookie.
+        var lost = await PostWith("refresh", firstCookie);
+        lost.StatusCode.Should().Be(HttpStatusCode.OK);
+        var repeated = await PostWith("refresh", firstCookie);
+        repeated.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // Both answers work, and this is still one device.
+        var session = await Json<AuthResponse>(repeated);
+        (await PostWith("refresh", RefreshCookieOf(lost))).StatusCode.Should().Be(HttpStatusCode.OK);
+        using var signedIn = Authorized(api.CreateClient(), session.AccessToken);
+        (await signedIn.GetFromJsonAsync<List<SessionDto>>("/api/v1/me/sessions"))!.Should().ContainSingle();
+
+        // Signing out ends every token of the session, the one that was just replaced included.
+        (await PostWith("logout", RefreshCookieOf(repeated))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await PostWith("refresh", firstCookie)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]

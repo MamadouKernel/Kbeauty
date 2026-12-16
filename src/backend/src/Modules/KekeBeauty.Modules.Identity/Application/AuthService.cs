@@ -384,7 +384,7 @@ public sealed partial class AuthService(
         }
 
         var now = time.GetUtcNow();
-        if (current.RevokedAt is not null)
+        if (current.RevokedAt is { } revokedAt && !await WasJustReplacedAsync(current, revokedAt, now, ct))
         {
             // A rotated/revoked token came back: assume it leaked and end every session of this user.
             await RevokeAllSessionsAsync(current.UserId, now, ct);
@@ -408,6 +408,12 @@ public sealed partial class AuthService(
         return Result.Success(BuildIssued(user, current.SessionId, raw, expires, null, idle, null, null));
     }
 
+    /// <summary>The session goes on (it was not signed out meanwhile) and this token was replaced a moment ago: see <see cref="AuthOptions.RefreshReuseGraceSeconds"/>.</summary>
+    private async Task<bool> WasJustReplacedAsync(RefreshToken token, DateTimeOffset revokedAt, DateTimeOffset now, CancellationToken ct) =>
+        token.ReplacedById is not null
+        && now - revokedAt <= TimeSpan.FromSeconds(Options.RefreshReuseGraceSeconds)
+        && await db.RefreshTokens.AnyAsync(t => t.SessionId == token.SessionId && t.RevokedAt == null, ct);
+
     public async Task LogoutAsync(string? refreshToken, CancellationToken ct, Guid? sessionId = null)
     {
         var now = time.GetUtcNow();
@@ -417,11 +423,8 @@ public sealed partial class AuthService(
         {
             var hash = TokenService.Hash(refreshToken);
             var current = await db.RefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
-            if (current is not null && current.RevokedAt is null)
-            {
-                current.Revoke(now);
-                changed = true;
-            }
+            // The whole session: a refresh answered twice leaves two valid tokens behind.
+            sessionId ??= current?.SessionId;
         }
 
         if (sessionId is { } sid)
