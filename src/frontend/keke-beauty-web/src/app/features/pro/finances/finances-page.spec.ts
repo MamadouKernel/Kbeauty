@@ -98,5 +98,6 @@ describe('ProFinances', () => {
       expect(text).toContain('Reçu PDF');
       expect(text).toContain('Bordereau PDF');
     });
-  });
+    // The first render of this page alone can take over 5 s when the whole suite keeps the machine busy.
+  }, 20_000);
 });

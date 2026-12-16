@@ -13,7 +13,8 @@ public sealed class SecretsDirectoryTests : IDisposable
     [Fact]
     public void A_file_named_like_the_setting_provides_it_and_a_trailing_newline_is_not_part_of_the_value()
     {
-        File.WriteAllText(Path.Combine(_directory, "Jwt__SigningKey"), "value-from-the-keystore\n");
+        // The provider strips the newline of the platform it runs on: "\n" on the Linux servers, "\r\n" on a Windows workstation.
+        File.WriteAllText(Path.Combine(_directory, "Jwt__SigningKey"), "value-from-the-keystore" + Environment.NewLine);
         File.WriteAllText(Path.Combine(_directory, "Payments__Winipay__Token"), "another-value");
 
         var configuration = new ConfigurationBuilder()
