@@ -197,8 +197,12 @@ import {
                       >
                     </p>
                     <p class="meta">
-                      {{ card.rewardDescription }} — demandez-la à l’établissement lors de votre
-                      prochaine visite.
+                      {{ card.rewardDescription }} —
+                      {{
+                        card.rewardAmount
+                          ? 'utilisez-la en réservant en ligne, ou demandez-la sur place.'
+                          : 'demandez-la à l’établissement lors de votre prochaine visite.'
+                      }}
                     </p>
                   } @else {
                     <p class="meta">

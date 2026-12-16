@@ -725,7 +725,11 @@ export class AgendaPage {
   }
 
   protected summary(a: PartnerAppointment): string {
-    return `${a.lines.map((l) => l.name).join(', ')} · ${formatMoney(a.totalPrice, a.currencyCode)}`;
+    const card =
+      a.giftCardAmount > 0
+        ? ` · carte cadeau ${formatMoney(a.giftCardAmount, a.currencyCode)}, reste ${formatMoney(a.amountDue, a.currencyCode)}`
+        : '';
+    return `${a.lines.map((l) => l.name).join(', ')} · ${formatMoney(a.totalPrice, a.currencyCode)}${card}`;
   }
 
   protected hasStarted(a: PartnerAppointment): boolean {

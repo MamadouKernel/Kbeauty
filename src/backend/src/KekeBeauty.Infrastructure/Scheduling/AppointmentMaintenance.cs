@@ -74,6 +74,9 @@ public sealed class AppointmentMaintenance(
 
         // Finished visits earn their loyalty points right away (reading a card would record them too).
         await scope.ServiceProvider.GetRequiredService<KekeBeauty.Infrastructure.Growth.LoyaltyService>().SyncAsync(null, null, ct);
+
+        // Rewards and gift cards of bookings that fell through normally come back at once; this catches what an interruption left behind.
+        await scope.ServiceProvider.GetRequiredService<KekeBeauty.Infrastructure.Growth.BookingCreditService>().ReturnAsync(null, ct);
         return changed;
     }
 

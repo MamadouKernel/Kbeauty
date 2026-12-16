@@ -30,6 +30,7 @@ public sealed class LoyaltyProgramConfiguration : IEntityTypeConfiguration<Loyal
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.RewardDescription).HasMaxLength(200).IsRequired();
+        builder.Property(x => x.RewardAmount).HasPrecision(12, 2);
         builder.HasIndex(x => x.EstablishmentId).IsUnique();
     }
 }
@@ -48,6 +49,11 @@ public sealed class LoyaltyTransactionConfiguration : IEntityTypeConfiguration<L
         builder.HasIndex(x => x.AppointmentId)
             .IsUnique()
             .HasFilter("kind = 'Earn' AND appointment_id IS NOT NULL");
+
+        // Points spent on a booking that did not take place come back once.
+        builder.HasIndex(x => x.AppointmentId, "ix_loyalty_transactions_refund")
+            .IsUnique()
+            .HasFilter("kind = 'Refund'");
         builder.HasIndex(x => new { x.EstablishmentId, x.ClientUserId });
         builder.HasIndex(x => x.ClientUserId);
     }
@@ -86,6 +92,7 @@ public sealed class GiftCardRedemptionConfiguration : IEntityTypeConfiguration<G
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Amount).HasPrecision(12, 2);
         builder.HasIndex(x => x.GiftCardId);
+        builder.HasIndex(x => x.AppointmentId).HasFilter("at_booking AND returned_at IS NULL");
         builder.HasOne<GiftCard>().WithMany().HasForeignKey(x => x.GiftCardId).OnDelete(DeleteBehavior.Cascade);
     }
 }

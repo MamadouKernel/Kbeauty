@@ -37,7 +37,9 @@ public static class InvoicePdf
         decimal tipAmount,
         string currencyCode,
         string paymentLabel,
-        string? paymentReference)
+        string? paymentReference,
+        decimal loyaltyDiscount = 0,
+        decimal giftCardAmount = 0)
     {
         var lines = new List<(int Size, int Y, string Text)>
         {
@@ -58,6 +60,12 @@ public static class InvoicePdf
             y -= 16;
         }
 
+        if (loyaltyDiscount > 0)
+        {
+            lines.Add((11, y, $"- Récompense fidélité : -{FormatAmount(loyaltyDiscount)} {currencyCode}"));
+            y -= 16;
+        }
+
         if (tipAmount > 0)
         {
             lines.Add((11, y, $"- Pourboire collaboratrice : {FormatAmount(tipAmount)} {currencyCode}"));
@@ -69,6 +77,11 @@ public static class InvoicePdf
         if (!string.IsNullOrWhiteSpace(paymentReference))
         {
             lines.Add((11, y - 54, $"Référence de transaction : {paymentReference}"));
+        }
+
+        if (giftCardAmount > 0)
+        {
+            lines.Add((11, y - 70, $"Dont carte cadeau : {FormatAmount(giftCardAmount)} {currencyCode}"));
         }
 
         lines.Add((9, 90, "Justificatif comptable émis via Keke Beauty pour le suivi de trésorerie de l'établissement."));

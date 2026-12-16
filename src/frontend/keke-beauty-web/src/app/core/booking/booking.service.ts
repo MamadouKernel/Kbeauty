@@ -13,6 +13,8 @@ export type AvailabilityDay = Schemas['AvailabilityDay'];
 export type AvailabilitySlot = Schemas['AvailabilitySlot'];
 export type Appointment = Schemas['AppointmentDto'];
 export type BookingRequest = Schemas['BookingRequest'];
+export type BookingQuoteRequest = Schemas['BookingQuoteRequest'];
+export type BookingQuote = Schemas['BookingQuote'];
 export type AppointmentPass = Schemas['PassDto'];
 
 export interface TipResult {
@@ -81,6 +83,11 @@ export class BookingService {
 
   book(request: BookingRequest): Promise<Appointment> {
     return firstValueFrom(this.http.post<Appointment>('/api/v1/appointments', request));
+  }
+
+  /** The price with a loyalty reward and/or a gift card; nothing is spent. */
+  quote(request: BookingQuoteRequest): Promise<BookingQuote> {
+    return firstValueFrom(this.http.post<BookingQuote>('/api/v1/appointments/quote', request));
   }
 
   mine(): Promise<Appointment[]> {

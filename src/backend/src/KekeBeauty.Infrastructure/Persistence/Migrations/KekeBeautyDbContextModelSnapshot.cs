@@ -2806,6 +2806,16 @@ namespace KekeBeauty.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("first_reminder_sent_at");
 
+                    b.Property<decimal>("GiftCardAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("gift_card_amount");
+
+                    b.Property<decimal>("LoyaltyDiscount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("loyalty_discount");
+
                     b.Property<DateTimeOffset?>("ProposedEndsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("proposed_ends_at");
@@ -3211,6 +3221,10 @@ namespace KekeBeauty.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("appointment_id");
 
+                    b.Property<bool>("AtBooking")
+                        .HasColumnType("boolean")
+                        .HasColumnName("at_booking");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -3223,8 +3237,16 @@ namespace KekeBeauty.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("gift_card_id");
 
+                    b.Property<DateTimeOffset?>("ReturnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("returned_at");
+
                     b.HasKey("Id")
                         .HasName("pk_gift_card_redemptions");
+
+                    b.HasIndex("AppointmentId")
+                        .HasDatabaseName("ix_gift_card_redemptions_appointment_id")
+                        .HasFilter("at_booking AND returned_at IS NULL");
 
                     b.HasIndex("GiftCardId")
                         .HasDatabaseName("ix_gift_card_redemptions_gift_card_id");
@@ -3335,6 +3357,11 @@ namespace KekeBeauty.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("points_per1000");
 
+                    b.Property<decimal?>("RewardAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("reward_amount");
+
                     b.Property<string>("RewardDescription")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -3413,6 +3440,11 @@ namespace KekeBeauty.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("EstablishmentId", "ClientUserId")
                         .HasDatabaseName("ix_loyalty_transactions_establishment_id_client_user_id");
+
+                    b.HasIndex(new[] { "AppointmentId" }, "ix_loyalty_transactions_refund")
+                        .IsUnique()
+                        .HasDatabaseName("ix_loyalty_transactions_appointment_id1")
+                        .HasFilter("kind = 'Refund'");
 
                     b.ToTable("loyalty_transactions", "scheduling");
                 });

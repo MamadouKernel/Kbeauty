@@ -63,7 +63,19 @@ public sealed class Appointment : Entity
     public required DateTimeOffset StartsAt { get; set; }
     public required DateTimeOffset EndsAt { get; set; }
     public AppointmentStatus Status { get; set; } = AppointmentStatus.Pending;
+
+    /// <summary>The price of the visit, loyalty reward already taken off.</summary>
     public decimal TotalPrice { get; set; }
+
+    /// <summary>What the loyalty reward used at booking took off the price.</summary>
+    public decimal LoyaltyDiscount { get; set; }
+
+    /// <summary>Part of <see cref="TotalPrice"/> paid with a gift card at booking (money the establishment already collected).</summary>
+    public decimal GiftCardAmount { get; set; }
+
+    /// <summary>What remains to be paid, online or on the spot, once the gift card is used.</summary>
+    public decimal AmountDue => TotalPrice - GiftCardAmount;
+
     public string CurrencyCode { get; set; } = "XOF";
     public string? ClientNote { get; set; }
 

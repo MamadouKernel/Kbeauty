@@ -83,6 +83,9 @@ public sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appointm
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
         builder.Property(x => x.TotalPrice).HasPrecision(12, 2);
+        builder.Property(x => x.LoyaltyDiscount).HasPrecision(12, 2);
+        builder.Property(x => x.GiftCardAmount).HasPrecision(12, 2);
+        builder.Ignore(x => x.AmountDue);
         builder.Property(x => x.CurrencyCode).HasMaxLength(3).IsRequired();
         builder.Property(x => x.ClientNote).HasMaxLength(500);
         builder.Property(x => x.ClientPhone).HasMaxLength(20);

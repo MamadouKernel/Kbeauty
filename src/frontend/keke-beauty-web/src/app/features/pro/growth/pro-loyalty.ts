@@ -115,7 +115,8 @@ import {
         <h2 id="program-title">Carte de fidélité</h2>
         <p class="hint">
           Vos clientes gagnent des points à chaque visite terminée, selon le prix. Au seuil, elles
-          ont droit à la récompense, que vous accordez au comptoir.
+          ont droit à la récompense, que vous accordez au comptoir. Donnez-lui une valeur en francs
+          pour qu’elles puissent aussi l’utiliser en réservant en ligne.
         </p>
         <form class="fields" (submit)="$event.preventDefault(); saveProgram()">
           <label class="inline">
@@ -137,6 +138,18 @@ import {
               maxlength="200"
               placeholder="-5 000 F sur la prochaine prestation"
               [(ngModel)]="reward"
+            />
+          </label>
+          <label>
+            Valeur en ligne (F, facultatif)
+            <input
+              type="number"
+              name="rewardAmount"
+              min="100"
+              max="1000000"
+              step="1"
+              placeholder="Au comptoir seulement"
+              [(ngModel)]="rewardAmount"
             />
           </label>
           <div>
@@ -350,6 +363,7 @@ export class ProLoyalty {
   protected readonly rate = signal(10);
   protected readonly threshold = signal(500);
   protected readonly reward = signal('');
+  protected readonly rewardAmount = signal<number | null>(null);
 
   protected readonly amount = signal(10000);
   protected readonly recipient = signal('');
@@ -383,6 +397,7 @@ export class ProLoyalty {
           this.rate.set(saved.pointsPer1000);
           this.threshold.set(saved.rewardThreshold);
           this.reward.set(saved.rewardDescription);
+          this.rewardAmount.set(saved.rewardAmount);
         }
       });
     });
@@ -429,6 +444,7 @@ export class ProLoyalty {
         pointsPer1000: Number(this.rate()),
         rewardThreshold: Number(this.threshold()),
         rewardDescription: this.reward().trim(),
+        rewardAmount: this.rewardAmount() ? Number(this.rewardAmount()) : null,
       });
       this.program.reload();
       return 'Carte de fidélité enregistrée.';

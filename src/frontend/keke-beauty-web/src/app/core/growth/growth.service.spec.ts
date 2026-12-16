@@ -55,6 +55,7 @@ describe('GrowthService', () => {
       pointsPer1000: 10,
       rewardThreshold: 500,
       rewardDescription: 'Un soin offert',
+      rewardAmount: 2000,
     };
     const pending = service.saveLoyaltyProgram('e1', program);
 

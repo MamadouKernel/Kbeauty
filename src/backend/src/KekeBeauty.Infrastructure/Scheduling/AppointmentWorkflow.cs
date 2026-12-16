@@ -2,6 +2,7 @@ using KekeBeauty.Infrastructure.Persistence;
 using KekeBeauty.Modules.Scheduling.Domain;
 using KekeBeauty.SharedKernel;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 
@@ -94,6 +95,11 @@ public sealed class AppointmentWorkflow(
         var zone = ZoneOf(info.Timezone);
         var clientName = appointment.WalkInName ?? $"{client?.FirstName} {client?.LastName}".Trim();
 
+        if (appointment is { LoyaltyDiscount: > 0 } or { GiftCardAmount: > 0 })
+        {
+            await ReturnCreditsAsync(appointment, ct);
+        }
+
         // A slot held for a client who has not paid yet: the calendar changes, but nobody is told and nothing is shown to the partner.
         if (appointment.AwaitingPayment)
         {
@@ -160,6 +166,23 @@ public sealed class AppointmentWorkflow(
             {
                 logger.LogWarning(ex, "Waiting list notification failed for appointment {AppointmentId}", appointment.Id);
             }
+        }
+    }
+
+    /// <summary>
+    /// Gives back the reward and the gift card of a booking that fell through. In its own scope, so the caller's tracked entities are
+    /// left alone; a failure never undoes the change itself, the maintenance job tries again.
+    /// </summary>
+    private async Task ReturnCreditsAsync(Appointment appointment, CancellationToken ct)
+    {
+        try
+        {
+            await using var scope = services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<KekeBeauty.Infrastructure.Growth.BookingCreditService>().ReturnAsync(appointment.Id, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "The loyalty reward or gift card of appointment {AppointmentId} could not be given back yet", appointment.Id);
         }
     }
 

@@ -47,7 +47,21 @@ public sealed record BookingRequest(
     Guid? ResourceId,
     DateTimeOffset StartsAt,
     string Phone,
-    string? Note);
+    string? Note,
+    bool UseLoyaltyReward = false,
+    string? GiftCardCode = null);
+
+/// <summary>What a booking would cost with a loyalty reward and/or a gift card, before the client confirms.</summary>
+public sealed record BookingQuoteRequest(Guid EstablishmentId, IReadOnlyList<Guid> ServiceIds, bool UseLoyaltyReward, string? GiftCardCode);
+
+/// <summary><c>Total</c> is the price before the reward; <c>AmountDue</c> what is left to pay, part of it online when <c>Payment</c> is set.</summary>
+public sealed record BookingQuote(
+    decimal Total,
+    decimal LoyaltyDiscount,
+    decimal GiftCardAmount,
+    decimal AmountDue,
+    string CurrencyCode,
+    KekeBeauty.Infrastructure.Billing.PaymentQuote? Payment);
 
 public sealed record AppointmentLineDto(string Name, decimal Price, int DurationMinutes, Guid? ServiceId = null);
 
@@ -76,7 +90,10 @@ public sealed record AppointmentDto(
     bool CanTip = false,
     decimal LateCancelFee = 0,
     bool CanReschedule = false,
-    bool CanSignalLate = false);
+    bool CanSignalLate = false,
+    decimal LoyaltyDiscount = 0,
+    decimal GiftCardAmount = 0,
+    decimal AmountDue = 0);
 
 /// <summary>The establishment's record that the service was paid: when, how (Cash or an operator id) and the mobile-money transaction reference.</summary>
 public sealed record ServicePaymentInfo(DateTimeOffset PaidAt, string Method, string? Reference);
@@ -101,7 +118,10 @@ public sealed record PartnerAppointmentDto(
     DateTimeOffset? ExpiresAt,
     IReadOnlyList<AppointmentLineDto> Lines,
     DateTimeOffset CreatedAt,
-    ServicePaymentInfo? ServicePayment = null);
+    ServicePaymentInfo? ServicePayment = null,
+    decimal LoyaltyDiscount = 0,
+    decimal GiftCardAmount = 0,
+    decimal AmountDue = 0);
 
 public sealed record RejectInput(string? Reason);
 

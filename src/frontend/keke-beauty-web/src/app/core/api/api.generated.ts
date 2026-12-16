@@ -304,6 +304,54 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/dev/payments/{transactionId}/simulate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          transactionId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['SimulateInput'];
+        };
+      };
+      responses: {
+        /** @description No Content */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/establishments/{slug}/reviews': {
     parameters: {
       query?: never;
@@ -2481,6 +2529,72 @@ export interface paths {
           };
           content: {
             'application/json': components['schemas']['AppointmentDto'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/appointments/quote': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['BookingQuoteRequest'];
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['BookingQuote'];
           };
         };
         /** @description Bad Request */
@@ -11614,6 +11728,21 @@ export interface components {
       canReschedule: boolean;
       /** @default false */
       canSignalLate: boolean;
+      /**
+       * Format: double
+       * @default 0
+       */
+      loyaltyDiscount: number;
+      /**
+       * Format: double
+       * @default 0
+       */
+      giftCardAmount: number;
+      /**
+       * Format: double
+       * @default 0
+       */
+      amountDue: number;
     };
     AppointmentLineDto: {
       name: string;
@@ -11740,6 +11869,25 @@ export interface components {
       services: components['schemas']['BookableService'][];
       resources: components['schemas']['ResourceDto'][];
     };
+    BookingQuote: {
+      /** Format: double */
+      total: number;
+      /** Format: double */
+      loyaltyDiscount: number;
+      /** Format: double */
+      giftCardAmount: number;
+      /** Format: double */
+      amountDue: number;
+      currencyCode: string;
+      payment: null | components['schemas']['PaymentQuote'];
+    };
+    BookingQuoteRequest: {
+      /** Format: uuid */
+      establishmentId: string;
+      serviceIds: string[];
+      useLoyaltyReward: boolean;
+      giftCardCode: null | string;
+    };
     BookingRequest: {
       /** Format: uuid */
       establishmentId: string;
@@ -11750,6 +11898,9 @@ export interface components {
       startsAt: string;
       phone: string;
       note: null | string;
+      /** @default false */
+      useLoyaltyReward: boolean;
+      giftCardCode?: null | string;
     };
     BookingSettingsDto: {
       bookingEnabled: boolean;
@@ -12415,6 +12566,8 @@ export interface components {
       rewardsAvailable: number;
       programActive: boolean;
       history: components['schemas']['LoyaltyLineDto'][];
+      /** Format: double */
+      rewardAmount?: null | number;
     };
     LoyaltyLineDto: {
       kind: string;
@@ -12444,6 +12597,8 @@ export interface components {
       rewardDescription: string;
       /** Format: date-time */
       activeSince: null | string;
+      /** Format: double */
+      rewardAmount?: null | number;
     };
     LoyaltyProgramInput: {
       isActive: boolean;
@@ -12452,6 +12607,8 @@ export interface components {
       /** Format: int32 */
       rewardThreshold: number;
       rewardDescription: null | string;
+      /** Format: double */
+      rewardAmount?: null | number;
     };
     LoyaltyRedeemInput: {
       /** Format: uuid */
@@ -12618,6 +12775,21 @@ export interface components {
       /** Format: date-time */
       createdAt: string;
       servicePayment?: null | components['schemas']['ServicePaymentInfo'];
+      /**
+       * Format: double
+       * @default 0
+       */
+      loyaltyDiscount: number;
+      /**
+       * Format: double
+       * @default 0
+       */
+      giftCardAmount: number;
+      /**
+       * Format: double
+       * @default 0
+       */
+      amountDue: number;
     };
     PartnerEstablishmentDetail: {
       /** Format: uuid */
@@ -12730,6 +12902,16 @@ export interface components {
       /** Format: double */
       commissionAmount: number;
       currencyCode: string;
+      /**
+       * Format: double
+       * @default 0
+       */
+      giftCardAmount: number;
+      /**
+       * Format: double
+       * @default 0
+       */
+      loyaltyDiscount: number;
     };
     PartnerGroupItem: {
       /** Format: uuid */
@@ -12837,6 +13019,16 @@ export interface components {
       lines: components['schemas']['AppointmentLineDto'][];
       isToday: boolean;
       isPaid: boolean;
+      /**
+       * Format: double
+       * @default 0
+       */
+      giftCardAmount: number;
+      /**
+       * Format: double
+       * @default 0
+       */
+      amountDue: number;
     };
     PassDto: {
       token: string;
@@ -13369,6 +13561,9 @@ export interface components {
       paidAt: string;
       method: string;
       reference: null | string;
+    };
+    SimulateInput: {
+      status: string;
     };
     SmsTestInput: {
       phone: null | string;

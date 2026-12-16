@@ -52,6 +52,9 @@ public sealed class LoyaltyProgram : Entity
     /// <summary>What the client gets, in the establishment's words ("-5 000 F sur votre prochaine prestation").</summary>
     public required string RewardDescription { get; set; }
 
+    /// <summary>What one reward takes off an online booking; null when the reward is only granted at the counter.</summary>
+    public decimal? RewardAmount { get; set; }
+
     /// <summary>Visits that started before this moment earn nothing: the card starts when the program is first switched on.</summary>
     public DateTimeOffset? ActiveSince { get; set; }
 
@@ -62,6 +65,9 @@ public enum LoyaltyTransactionKind
 {
     Earn,
     Redeem,
+
+    /// <summary>Points given back because the booking they were spent on did not take place.</summary>
+    Refund,
 }
 
 /// <summary>One line of a client's loyalty card in one establishment; the balance is the sum of the points.</summary>
@@ -74,7 +80,7 @@ public sealed class LoyaltyTransaction : Entity
     /// <summary>Positive when earned, negative when spent.</summary>
     public required int Points { get; init; }
 
-    /// <summary>The finished visit that earned the points (one earning per visit).</summary>
+    /// <summary>The finished visit that earned the points, or the online booking they were spent on.</summary>
     public Guid? AppointmentId { get; init; }
 
     public string? Note { get; init; }
@@ -115,12 +121,17 @@ public sealed class GiftCard : Entity
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
 }
 
-/// <summary>An amount taken off a gift card at the counter.</summary>
+/// <summary>An amount taken off a gift card, at the counter or while booking online.</summary>
 public sealed class GiftCardRedemption : Entity
 {
     public required Guid GiftCardId { get; init; }
     public required decimal Amount { get; init; }
     public Guid? AppointmentId { get; init; }
+
+    /// <summary>Spent by the client while booking: given back if the appointment does not take place. A counter debit never is.</summary>
+    public bool AtBooking { get; init; }
+
+    public DateTimeOffset? ReturnedAt { get; set; }
     public required Guid CreatedByUserId { get; init; }
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
 }

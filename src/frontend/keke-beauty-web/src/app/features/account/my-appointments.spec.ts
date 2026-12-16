@@ -32,6 +32,9 @@ const base: Appointment = {
   lateCancelFee: 0,
   canReschedule: false,
   canSignalLate: false,
+  loyaltyDiscount: 0,
+  giftCardAmount: 0,
+  amountDue: 10000,
 };
 
 describe('MyAppointments', () => {

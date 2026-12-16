@@ -528,7 +528,11 @@ export class MyAppointments {
 
   protected summary(a: Appointment): string {
     const names = a.lines.map((l) => l.name).join(', ');
-    return `${names} · ${formatMoney(a.totalPrice, a.currencyCode)}${a.resourceName ? ` · ${a.resourceName}` : ''}`;
+    const card =
+      a.giftCardAmount > 0
+        ? ` (carte cadeau : ${formatMoney(a.giftCardAmount, a.currencyCode)})`
+        : '';
+    return `${names} · ${formatMoney(a.totalPrice, a.currencyCode)}${card}${a.resourceName ? ` · ${a.resourceName}` : ''}`;
   }
 
   /** Quick amounts offered for a tip (XOF); the server accepts any whole amount from 100 to 100 000. */

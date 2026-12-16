@@ -30,7 +30,9 @@ public sealed record PartnerFinanceTransactionRow(
     string? OnSitePaidReference,
     decimal TipAmount,
     decimal CommissionAmount,
-    string CurrencyCode);
+    string CurrencyCode,
+    decimal GiftCardAmount = 0,
+    decimal LoyaltyDiscount = 0);
 
 public sealed record PartnerFinanceSummary(
     Guid EstablishmentId,
@@ -60,6 +62,7 @@ public sealed class PartnerFinanceService(
     TimeProvider time)
 {
     public const int MaxRangeDays = 366;
+    private const string GiftCardLabel = "Carte cadeau";
 
     public async Task<Result<PartnerFinanceSummary>> SummaryAsync(
         Guid userId,
@@ -118,8 +121,8 @@ public sealed class PartnerFinanceService(
             transactions.Sum(t => t.OnlinePaidAmount),
             transactions.Sum(t => t.PlatformFee),
             transactions.Sum(t => t.NetOnlineAmount),
-            transactions.Where(t => t.OnSitePaidMethod == "Cash").Sum(t => t.TotalPrice - t.OnlinePaidAmount),
-            transactions.Where(t => t.OnSitePaidMethod != null && t.OnSitePaidMethod != "Cash").Sum(t => t.TotalPrice - t.OnlinePaidAmount),
+            transactions.Where(t => t.OnSitePaidMethod == "Cash").Sum(t => t.TotalPrice - t.GiftCardAmount - t.OnlinePaidAmount),
+            transactions.Where(t => t.OnSitePaidMethod != null && t.OnSitePaidMethod != "Cash").Sum(t => t.TotalPrice - t.GiftCardAmount - t.OnlinePaidAmount),
             transactions.Sum(t => t.TipAmount),
             transactions.Sum(t => t.CommissionAmount),
             payouts.Where(p => p.Status == "Succeeded").Sum(p => p.Amount),
@@ -144,7 +147,7 @@ public sealed class PartnerFinanceService(
 
         var s = summaryResult.Value;
         var csv = new StringBuilder();
-        csv.AppendLine("date_rdv;statut;cliente;prestations;collaboratrice;montant_prestation;encaisse_en_ligne;frais_plateforme;net_en_ligne;reglement_sur_place;reference;pourboire;commission_collaboratrice;devise");
+        csv.AppendLine("date_rdv;statut;cliente;prestations;collaboratrice;montant_prestation;encaisse_en_ligne;frais_plateforme;net_en_ligne;reglement_sur_place;reference;pourboire;commission_collaboratrice;devise;carte_cadeau;remise_fidelite");
         foreach (var t in s.Transactions)
         {
             csv.Append(string.Join(';',
@@ -163,6 +166,8 @@ public sealed class PartnerFinanceService(
                 t.TipAmount.ToString("0.##", CultureInfo.InvariantCulture),
                 t.CommissionAmount.ToString("0.##", CultureInfo.InvariantCulture),
                 AdminFinanceService.Cell(t.CurrencyCode),
+                t.GiftCardAmount.ToString("0.##", CultureInfo.InvariantCulture),
+                t.LoyaltyDiscount.ToString("0.##", CultureInfo.InvariantCulture),
             ])).Append("\r\n");
         }
 
@@ -204,10 +209,16 @@ public sealed class PartnerFinanceService(
         var methodLabel = online is not null
             ? "En ligne"
             : !string.IsNullOrWhiteSpace(a.ServicePaidMethod) ? MethodLabel(a.ServicePaidMethod) : "Sur place";
+        if (a.GiftCardAmount > 0)
+        {
+            methodLabel = a.AmountDue > 0 ? $"{GiftCardLabel} + {methodLabel}" : GiftCardLabel;
+        }
+
         var shortRef = $"KB-RDV-{a.Id.ToString("N")[..8].ToUpperInvariant()}";
         var pdf = InvoicePdf.BuildAppointmentReceipt(
             shortRef, row.EstablishmentName, clientName, resourceName, a.StartsAt, lines,
-            a.TotalPrice, a.TipAmount, a.CurrencyCode, methodLabel, a.ServicePaidReference);
+            a.TotalPrice, a.TipAmount, a.CurrencyCode, methodLabel, a.ServicePaidReference,
+            a.LoyaltyDiscount, a.GiftCardAmount);
         return Result.Success((pdf, $"{shortRef}.pdf"));
     }
 
@@ -289,7 +300,9 @@ public sealed class PartnerFinanceService(
                 a.ServicePaidReference,
                 a.TipAmount,
                 commission,
-                a.CurrencyCode);
+                a.CurrencyCode,
+                a.GiftCardAmount,
+                a.LoyaltyDiscount);
         }).ToList();
 
         var completedIds = transactions.Where(t => t.Status == "Completed" || t.OnSitePaidMethod != null || t.OnlinePaidAmount > 0)
@@ -300,9 +313,19 @@ public sealed class PartnerFinanceService(
             .OrderByDescending(x => x.TotalAmount)
             .ToList();
 
-        var byMethod = transactions.Where(t => completedIds.Contains(t.AppointmentId))
+        // Services are listed at their own price: the rewards are their own line, so that the list adds up to the revenue.
+        var rewarded = transactions.Where(t => completedIds.Contains(t.AppointmentId) && t.LoyaltyDiscount > 0).ToList();
+        if (rewarded.Count > 0)
+        {
+            byService.Add(new PartnerServiceRevenueRow("Récompenses fidélité", rewarded.Count, -rewarded.Sum(t => t.LoyaltyDiscount)));
+        }
+
+        var withCard = transactions.Where(t => completedIds.Contains(t.AppointmentId) && t.GiftCardAmount > 0).ToList();
+        PartnerMethodBreakdown[] cardRow = withCard.Count == 0 ? [] : [new(GiftCardLabel, withCard.Count, withCard.Sum(t => t.GiftCardAmount))];
+        var byMethod = transactions.Where(t => completedIds.Contains(t.AppointmentId) && (t.GiftCardAmount == 0 || t.TotalPrice > t.GiftCardAmount))
             .GroupBy(t => t.OnlinePaidAmount > 0 ? "En ligne" : MethodLabel(t.OnSitePaidMethod ?? "Sur place"))
-            .Select(g => new PartnerMethodBreakdown(g.Key, g.Count(), g.Sum(x => x.TotalPrice)))
+            .Select(g => new PartnerMethodBreakdown(g.Key, g.Count(), g.Sum(x => x.TotalPrice - x.GiftCardAmount)))
+            .Concat(cardRow)
             .OrderByDescending(x => x.TotalAmount)
             .ToList();
 

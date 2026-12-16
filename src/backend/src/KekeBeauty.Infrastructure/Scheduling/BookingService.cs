@@ -13,9 +13,35 @@ public sealed class BookingService(
     AppointmentWorkflow workflow,
     KekeBeauty.Infrastructure.Billing.AppointmentPaymentService payments,
     KekeBeauty.Infrastructure.Billing.EntitlementService entitlements,
+    KekeBeauty.Infrastructure.Growth.BookingCreditService bookingCredits,
     TimeProvider time)
 {
     public const int MaxNoteLength = 500;
+
+    /// <summary>The price of a booking with the reward and the gift card the client wants to use. Same rules as the booking itself.</summary>
+    public async Task<Result<BookingQuote>> QuoteAsync(Guid clientId, BookingQuoteRequest request, CancellationToken ct)
+    {
+        var loaded = await availability.LoadContextAsync(request.EstablishmentId, request.ServiceIds, null, ct);
+        if (loaded.IsFailure)
+        {
+            return Result.Failure<BookingQuote>(loaded.Error);
+        }
+
+        var context = loaded.Value;
+        var planned = await bookingCredits.PlanAsync(clientId, context.Establishment.Id, context.TotalPrice, request.UseLoyaltyReward, request.GiftCardCode, ct);
+        if (planned.IsFailure)
+        {
+            return Result.Failure<BookingQuote>(planned.Error);
+        }
+
+        var credits = planned.Value;
+        var due = context.TotalPrice - credits.LoyaltyDiscount - credits.GiftCardAmount;
+        var currency = context.Services[0].CurrencyCode;
+        var plan = await payments.PlanAsync(context.Establishment, due, currency, ct);
+        return Result.Success(new BookingQuote(
+            context.TotalPrice, credits.LoyaltyDiscount, credits.GiftCardAmount, due, currency,
+            plan is null ? null : KekeBeauty.Infrastructure.Billing.PaymentRules.Quote(plan, due)));
+    }
 
     public async Task<Result<AppointmentDto>> CreateAsync(Guid clientId, BookingRequest request, CancellationToken ct)
     {
@@ -72,8 +98,16 @@ public sealed class BookingService(
             return Result.Failure<AppointmentDto>(new Error("booking.daily_limit_reached", "Vous avez atteint le nombre maximal de réservations pour cette journée dans cet établissement."));
         }
 
+        var planned = await bookingCredits.PlanAsync(clientId, context.Establishment.Id, context.TotalPrice, request.UseLoyaltyReward, request.GiftCardCode, ct);
+        if (planned.IsFailure)
+        {
+            return Result.Failure<AppointmentDto>(planned.Error);
+        }
+
+        var credits = planned.Value;
+        var price = context.TotalPrice - credits.LoyaltyDiscount;
         var now = time.GetUtcNow();
-        var plan = await payments.PlanAsync(context.Establishment, context.TotalPrice, context.Services[0].CurrencyCode, ct);
+        var plan = await payments.PlanAsync(context.Establishment, price - credits.GiftCardAmount, context.Services[0].CurrencyCode, ct);
 
         // With an online payment the slot is only held: the appointment waits (unseen by the establishment) until the money is in.
         var status = plan is null && context.Establishment.AutoConfirm ? AppointmentStatus.Confirmed : AppointmentStatus.Pending;
@@ -90,7 +124,7 @@ public sealed class BookingService(
                 StartsAt = request.StartsAt,
                 EndsAt = request.StartsAt.AddMinutes(context.DurationMinutes),
                 Status = status,
-                TotalPrice = context.TotalPrice,
+                TotalPrice = price,
                 CurrencyCode = context.Services[0].CurrencyCode,
                 ClientNote = note,
                 ClientPhone = phone,
@@ -123,7 +157,16 @@ public sealed class BookingService(
 
             try
             {
+                // The reward and the gift card are spent with the appointment or not at all.
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+                var spent = await bookingCredits.SpendAsync(appointment, clientId, credits, ct);
+                if (spent.IsFailure)
+                {
+                    return Result.Failure<AppointmentDto>(spent.Error);
+                }
+
                 await db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
                 created = appointment;
                 break;
             }
@@ -592,7 +635,8 @@ public sealed class BookingService(
                 a.Status is AppointmentStatus.Pending or AppointmentStatus.Confirmed && !a.AwaitingPayment && a.StartedAt == null
                     && !late && moves.GetValueOrDefault(a.Id) < MaxClientReschedules,
                 a.Status == AppointmentStatus.Confirmed && a.StartedAt == null && !signalled.Contains(a.Id)
-                    && now >= a.StartsAt.AddHours(-3) && now <= a.StartsAt.AddMinutes(30));
+                    && now >= a.StartsAt.AddHours(-3) && now <= a.StartsAt.AddMinutes(30),
+                a.LoyaltyDiscount, a.GiftCardAmount, a.AmountDue);
         }).ToList();
     }
 }

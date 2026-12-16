@@ -379,7 +379,8 @@ public sealed class AgendaService(
                 a.WalkInName ?? (client is null ? "Client" : $"{client.FirstName} {client.LastName}".Trim()),
                 a.ClientPhone, a.StartsAt, a.EndsAt, a.Status.ToString(), a.TotalPrice, a.CurrencyCode,
                 a.ClientNote, a.RejectionReason, a.ProposedStartsAt, a.ExpiresAt,
-                lines.GetValueOrDefault(a.Id) ?? [], a.CreatedAt, ServicePaymentOf(a));
+                lines.GetValueOrDefault(a.Id) ?? [], a.CreatedAt, ServicePaymentOf(a),
+                a.LoyaltyDiscount, a.GiftCardAmount, a.AmountDue);
         }).ToList();
     }
 

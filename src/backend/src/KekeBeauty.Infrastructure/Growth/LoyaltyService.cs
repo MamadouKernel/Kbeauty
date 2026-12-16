@@ -8,9 +8,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KekeBeauty.Infrastructure.Growth;
 
-public sealed record LoyaltyProgramDto(bool IsActive, int PointsPer1000, int RewardThreshold, string RewardDescription, DateTimeOffset? ActiveSince);
+public sealed record LoyaltyProgramDto(bool IsActive, int PointsPer1000, int RewardThreshold, string RewardDescription, DateTimeOffset? ActiveSince, decimal? RewardAmount = null);
 
-public sealed record LoyaltyProgramInput(bool IsActive, int PointsPer1000, int RewardThreshold, string? RewardDescription);
+public sealed record LoyaltyProgramInput(bool IsActive, int PointsPer1000, int RewardThreshold, string? RewardDescription, decimal? RewardAmount = null);
 
 /// <summary>What a visitor sees on the establishment page: how the card works.</summary>
 public sealed record PublicLoyaltyDto(int PointsPer1000, int RewardThreshold, string RewardDescription);
@@ -26,7 +26,8 @@ public sealed record LoyaltyCardDto(
     string RewardDescription,
     int RewardsAvailable,
     bool ProgramActive,
-    IReadOnlyList<LoyaltyLineDto> History);
+    IReadOnlyList<LoyaltyLineDto> History,
+    decimal? RewardAmount = null);
 
 public sealed record LoyaltyMemberDto(Guid ClientUserId, string ClientName, int Points, int RewardsAvailable, DateTimeOffset LastActivityAt);
 
@@ -43,9 +44,12 @@ public sealed class LoyaltyService(KekeBeautyDbContext db, NotificationService n
     public const int MaxPointsPer1000 = 100;
     public const int MinThreshold = 10;
     public const int MaxThreshold = 100_000;
+    public const decimal MinRewardAmount = 100;
+    public const decimal MaxRewardAmount = 1_000_000;
     private const int HistoryLength = 20;
 
-    private static readonly Error NoProgram = new("loyalty.no_program", "Cet établissement n'a pas de carte de fidélité active.");
+    internal static readonly Error NotEnoughPointsToBook = new("loyalty.not_enough_points", "Vous n'avez pas encore assez de points pour utiliser une récompense.");
+    internal static readonly Error NoProgram = new("loyalty.no_program", "Cet établissement n'a pas de carte de fidélité active.");
     private static readonly Error NotEnoughPoints = new("loyalty.not_enough_points", "Cette cliente n'a pas encore assez de points pour une récompense.");
 
     /// <summary>Points earned by a visit at the given price: every full 1 000 earns the rate.</summary>
@@ -87,6 +91,11 @@ public sealed class LoyaltyService(KekeBeautyDbContext db, NotificationService n
             return Result.Failure<LoyaltyProgramDto>(PartnerErrors.Invalid("Décrivez la récompense en 3 à 200 caractères."));
         }
 
+        if (input.RewardAmount is { } worth && (worth is < MinRewardAmount or > MaxRewardAmount || decimal.Round(worth, 0) != worth))
+        {
+            return Result.Failure<LoyaltyProgramDto>(PartnerErrors.Invalid($"La valeur de la récompense doit être un nombre entier de francs entre {MinRewardAmount:0} et {MaxRewardAmount:0}."));
+        }
+
         var now = time.GetUtcNow();
         var program = await db.LoyaltyPrograms.FirstOrDefaultAsync(p => p.EstablishmentId == establishmentId, ct);
         if (program is null)
@@ -105,6 +114,7 @@ public sealed class LoyaltyService(KekeBeautyDbContext db, NotificationService n
         program.PointsPer1000 = input.PointsPer1000;
         program.RewardThreshold = input.RewardThreshold;
         program.RewardDescription = description;
+        program.RewardAmount = input.RewardAmount;
         program.UpdatedAt = now;
         await db.SaveChangesAsync(ct);
         return Result.Success(ToDto(program));
@@ -152,9 +162,8 @@ public sealed class LoyaltyService(KekeBeautyDbContext db, NotificationService n
 
         // Two counters granting the same reward at once must not overdraw the card: one at a time per client and establishment.
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT pg_advisory_xact_lock(hashtextextended({"loyalty:" + establishmentId + ":" + input.ClientUserId}, 0))", ct);
-        var points = await Balance(establishmentId, input.ClientUserId).SumAsync(t => t.Points, ct);
+        await LockCardAsync(establishmentId, input.ClientUserId, ct);
+        var points = await PointsAsync(establishmentId, input.ClientUserId, ct);
         if (points < program.RewardThreshold)
         {
             return Result.Failure<LoyaltyMemberDto>(NotEnoughPoints);
@@ -216,7 +225,8 @@ public sealed class LoyaltyService(KekeBeautyDbContext db, NotificationService n
                     program?.RewardDescription ?? string.Empty,
                     program?.IsActive == true ? Rewards(points, program.RewardThreshold) : 0,
                     program?.IsActive == true,
-                    g.Where(t => t.Points != 0).Take(HistoryLength).Select(t => new LoyaltyLineDto(t.Kind.ToString(), t.Points, t.Note, t.CreatedAt)).ToList());
+                    g.Where(t => t.Points != 0).Take(HistoryLength).Select(t => new LoyaltyLineDto(t.Kind.ToString(), t.Points, t.Note, t.CreatedAt)).ToList(),
+                    program?.RewardAmount);
             })
             .OrderByDescending(c => c.RewardsAvailable).ThenByDescending(c => c.Points)
             .ToList();
@@ -282,10 +292,14 @@ public sealed class LoyaltyService(KekeBeautyDbContext db, NotificationService n
         return earned;
     }
 
-    private IQueryable<LoyaltyTransaction> Balance(Guid establishmentId, Guid clientId) =>
-        db.LoyaltyTransactions.Where(t => t.EstablishmentId == establishmentId && t.ClientUserId == clientId);
+    internal Task<int> PointsAsync(Guid establishmentId, Guid clientId, CancellationToken ct) =>
+        db.LoyaltyTransactions.Where(t => t.EstablishmentId == establishmentId && t.ClientUserId == clientId).SumAsync(t => t.Points, ct);
+
+    /// <summary>Serialises every spending of one card until the current transaction ends.</summary>
+    internal Task LockCardAsync(Guid establishmentId, Guid clientId, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"loyalty:" + establishmentId + ":" + clientId}, 0))", ct);
 
     private static int Rewards(int points, int? threshold) => threshold is > 0 && points > 0 ? points / threshold.Value : 0;
 
-    private static LoyaltyProgramDto ToDto(LoyaltyProgram p) => new(p.IsActive, p.PointsPer1000, p.RewardThreshold, p.RewardDescription, p.ActiveSince);
+    private static LoyaltyProgramDto ToDto(LoyaltyProgram p) => new(p.IsActive, p.PointsPer1000, p.RewardThreshold, p.RewardDescription, p.ActiveSince, p.RewardAmount);
 }

@@ -21,7 +21,9 @@ public sealed record PassCheckDto(
     string? ResourceName,
     IReadOnlyList<AppointmentLineDto> Lines,
     bool IsToday,
-    bool IsPaid);
+    bool IsPaid,
+    decimal GiftCardAmount = 0,
+    decimal AmountDue = 0);
 
 public sealed record PassVerifyInput(string Token);
 
@@ -114,6 +116,7 @@ public sealed class PassService(KekeBeautyDbContext db, IDataProtectionProvider 
         return Result.Success(new PassCheckDto(
             appointment.Id, appointment.WalkInName ?? client?.Trim() ?? "Client", appointment.ClientPhone,
             appointment.StartsAt, appointment.EndsAt, appointment.Status.ToString(),
-            appointment.TotalPrice, appointment.CurrencyCode, resource, lines, isToday, appointment.ServicePaidAt is not null));
+            appointment.TotalPrice, appointment.CurrencyCode, resource, lines, isToday, appointment.ServicePaidAt is not null,
+            appointment.GiftCardAmount, appointment.AmountDue));
     }
 }

@@ -53,6 +53,18 @@ public static class AppointmentEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // The answer tells whether a gift card code exists: same limit as typing codes anywhere else.
+        appointments.MapPost("/quote", async (BookingQuoteRequest request, ClaimsPrincipal user, BookingService service, CancellationToken ct) =>
+                {
+                    var result = await service.QuoteAsync(user.UserId(), request, ct);
+                    return result.IsSuccess ? Results.Ok(result.Value) : ProblemResults.From(result.Error);
+                })
+            .RequireRateLimiting(GrowthEndpoints.GiftCardRateLimitPolicy)
+            .Produces<BookingQuote>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         appointments.MapPost("/{id:guid}/cancel", async (Guid id, CancelByClientInput? input, ClaimsPrincipal user, BookingService service, CancellationToken ct) =>
                 Respond(await service.CancelAsync(user.UserId(), id, input?.AcceptLateFee ?? false, ct)))
             .Produces<AppointmentDto>()

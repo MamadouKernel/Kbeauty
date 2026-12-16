@@ -24,6 +24,8 @@ export interface LoyaltyProgram {
   readonly pointsPer1000: number;
   readonly rewardThreshold: number;
   readonly rewardDescription: string;
+  /** Francs taken off an online booking; null when the reward is only granted at the counter. */
+  readonly rewardAmount: number | null;
   readonly activeSince: string | null;
 }
 
@@ -34,7 +36,7 @@ export interface PublicLoyalty {
 }
 
 export interface LoyaltyLine {
-  readonly kind: 'Earn' | 'Redeem';
+  readonly kind: 'Earn' | 'Redeem' | 'Refund';
   readonly points: number;
   readonly note: string | null;
   readonly at: string;
@@ -49,6 +51,7 @@ export interface LoyaltyCard {
   readonly rewardDescription: string;
   readonly rewardsAvailable: number;
   readonly programActive: boolean;
+  readonly rewardAmount?: number | null;
   readonly history: readonly LoyaltyLine[];
 }
 

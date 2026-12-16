@@ -146,6 +146,12 @@ interface Detector {
             </dd>
             <dt>Total</dt>
             <dd>{{ money(r.totalPrice, r.currencyCode) }}{{ r.isPaid ? ' · payé' : '' }}</dd>
+            @if (r.giftCardAmount > 0) {
+              <dt>Carte cadeau</dt>
+              <dd>{{ money(r.giftCardAmount, r.currencyCode) }}</dd>
+              <dt>Reste à payer</dt>
+              <dd>{{ money(r.amountDue, r.currencyCode) }}</dd>
+            }
             <dt>Statut</dt>
             <dd>{{ r.status }}</dd>
           </dl>

@@ -68,6 +68,8 @@ describe('BookingService', () => {
       startsAt: '2026-10-13T10:00:00Z',
       phone: '0700001234',
       note: null,
+      useLoyaltyReward: false,
+      giftCardCode: null,
     });
     const post = http.expectOne('/api/v1/appointments');
     expect(post.request.method).toBe('POST');
@@ -110,6 +112,8 @@ describe('BookingService', () => {
       startsAt: '2026-10-13T10:00:00Z',
       phone: '0700001234',
       note: null,
+      useLoyaltyReward: false,
+      giftCardCode: null,
     });
     http
       .expectOne('/api/v1/appointments')

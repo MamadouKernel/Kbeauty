@@ -9,6 +9,7 @@ import {
   resource,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -26,6 +27,7 @@ import { formatDuration, formatMoney } from '../../core/format/format';
 import { GrowthService } from '../../core/growth/growth.service';
 import { RealtimeConnection, RealtimeService } from '../../core/realtime/realtime.service';
 import { AvailabilityCalendar } from './availability-calendar';
+import { AppliedCredits, BookingCredits } from './booking-credits';
 
 const GRID_DAYS = 42;
 
@@ -37,6 +39,12 @@ function startOfMonth(date: Date): Date {
 function gridStart(month: Date): Date {
   const offset = (month.getDay() + 6) % 7;
   return new Date(month.getFullYear(), month.getMonth(), 1 - offset);
+}
+
+/** The booking was refused because of the loyalty reward or the gift card, not of the slot. */
+function isCreditRefusal(error: unknown): boolean {
+  const code = error instanceof HttpErrorResponse ? String(error.error?.code ?? '') : '';
+  return code.startsWith('loyalty.') || code.startsWith('gift_card.');
 }
 
 /**
@@ -51,6 +59,7 @@ function gridStart(month: Date): Date {
     RouterLink,
     InputText,
     AvailabilityCalendar,
+    BookingCredits,
     LucideCalendarCheck,
     LucideCircleCheck,
   ],
@@ -296,6 +305,10 @@ function gridStart(month: Date): Date {
               {{ whenText(done.startsAt) }}<br />
               {{ done.lines.length }} prestation(s) ·
               {{ money(done.totalPrice, done.currencyCode) }}
+              @if (done.giftCardAmount > 0) {
+                <br />Carte cadeau : {{ money(done.giftCardAmount, done.currencyCode) }} · reste à
+                payer : {{ money(done.amountDue, done.currencyCode) }}
+              }
             </p>
             @if (done.payment?.status === 'Awaiting') {
               <p>
@@ -366,6 +379,11 @@ function gridStart(month: Date): Date {
                 <span>Durée totale : {{ duration(totalMinutes()) }}</span>
                 <span>Total : {{ money(totalPrice(), i.services[0]?.currencyCode ?? 'XOF') }}</span>
               </p>
+              <app-booking-credits
+                [establishmentId]="i.establishmentId"
+                [serviceIds]="selectedServiceIds()"
+                (changed)="credits.set($event)"
+              />
             }
           </section>
 
@@ -501,6 +519,12 @@ function gridStart(month: Date): Date {
                     >{{ chosenServices().length }} prestation(s) · {{ duration(totalMinutes()) }} ·
                     {{ money(totalPrice(), i.services[0]?.currencyCode ?? 'XOF') }}</span
                   >
+                  @if (credits()?.quote; as q) {
+                    <span
+                      >Reste à payer :
+                      <strong>{{ money(q.amountDue, q.currencyCode) }}</strong></span
+                    >
+                  }
                 </p>
                 <p class="hint">
                   Vous réglez la prestation directement auprès de {{ i.name }} (moyens de paiement
@@ -532,7 +556,7 @@ function gridStart(month: Date): Date {
                     <p class="form-error" role="alert">{{ error() }}</p>
                   }
                   <div class="actions">
-                    <button class="btn btn-primary" type="submit" [disabled]="busy()">
+                    <button class="btn btn-primary" type="submit" [disabled]="busy() || pricing()">
                       <svg lucideCalendarCheck aria-hidden="true"></svg>
                       {{ busy() ? 'Envoi…' : 'Envoyer ma demande' }}
                     </button>
@@ -585,6 +609,11 @@ export class BookingPage {
   /** The day the client asked to be told about, to confirm it in place. */
   protected readonly waitlisted = signal<string | null>(null);
   private readonly growth = inject(GrowthService);
+  /** The reward and the gift card in use, with the price the server worked out. */
+  protected readonly credits = signal<AppliedCredits | null>(null);
+  /** Never send the booking while the price with the reward or the card is still unknown. */
+  protected readonly pricing = computed(() => this.credits()?.quote === null);
+  private readonly creditsPicker = viewChild(BookingCredits);
   protected readonly confirmation = signal<Appointment | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
@@ -810,7 +839,7 @@ export class BookingPage {
     this.form.markAllAsTouched();
     const info = this.info.hasValue() ? this.info.value() : null;
     const start = this.selectedStart();
-    if (this.form.invalid || !info || !start) {
+    if (this.form.invalid || !info || !start || this.pricing()) {
       return;
     }
 
@@ -825,6 +854,8 @@ export class BookingPage {
         startsAt: start,
         phone: value.phone.trim(),
         note: value.note.trim() || null,
+        useLoyaltyReward: this.credits()?.useLoyaltyReward ?? false,
+        giftCardCode: this.credits()?.giftCardCode ?? null,
       });
       this.confirmation.set(booked);
       // The slot is held for a while: take the client straight to the payment page.
@@ -833,7 +864,10 @@ export class BookingPage {
       }
     } catch (error) {
       this.error.set(problemMessage(error));
-      if (error instanceof HttpErrorResponse && error.status === 409) {
+      if (isCreditRefusal(error)) {
+        // The card or the points went elsewhere meanwhile: the slot is still free, only the price changes.
+        this.creditsPicker()?.reset();
+      } else if (error instanceof HttpErrorResponse && error.status === 409) {
         this.selectedStart.set(null);
         this.availability.reload();
       }

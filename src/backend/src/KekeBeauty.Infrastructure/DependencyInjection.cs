@@ -147,6 +147,7 @@ public static class DependencyInjection
         services.AddScoped<KekeBeauty.Infrastructure.Growth.WaitlistService>();
         services.AddScoped<KekeBeauty.Infrastructure.Growth.LoyaltyService>();
         services.AddScoped<KekeBeauty.Infrastructure.Growth.GiftCardService>();
+        services.AddScoped<KekeBeauty.Infrastructure.Growth.BookingCreditService>();
         services.AddScoped<KekeBeauty.Infrastructure.Growth.GroupBookingService>();
         services.AddScoped<KekeBeauty.Infrastructure.Growth.RecommendationService>();
         services.AddSingleton<KekeBeauty.Infrastructure.Growth.ReengagementMaintenance>();

@@ -47,10 +47,10 @@ public sealed class GiftCardService(KekeBeautyDbContext db, NotificationService 
     // No 0/O, 1/I/L: the code is read aloud and typed at a counter.
     private const string Alphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
-    private static readonly Error NotFound = new("gift_card.not_found", "Carte cadeau introuvable.");
-    private static readonly Error NotUsable = new("gift_card.not_usable", "Cette carte cadeau est annulée ou expirée.");
-    private static readonly Error InsufficientBalance = new("gift_card.insufficient_balance", "Le solde de la carte cadeau est insuffisant pour ce montant.");
-    private static readonly Error AlreadyClaimed = new("gift_card.already_claimed", "Cette carte cadeau est déjà rattachée à un autre compte.");
+    internal static readonly Error NotFound = new("gift_card.not_found", "Carte cadeau introuvable.");
+    internal static readonly Error NotUsable = new("gift_card.not_usable", "Cette carte cadeau est annulée ou expirée.");
+    internal static readonly Error InsufficientBalance = new("gift_card.insufficient_balance", "Le solde de la carte cadeau est insuffisant pour ce montant.");
+    internal static readonly Error AlreadyClaimed = new("gift_card.already_claimed", "Cette carte cadeau est déjà rattachée à un autre compte.");
 
     /// <summary>A new code such as <c>KB-7HQ4-M2XP</c>: 8 random characters out of 31, about 40 bits.</summary>
     public static string NewCode()
@@ -280,7 +280,7 @@ public sealed class GiftCardService(KekeBeautyDbContext db, NotificationService 
         var ids = cards.Select(g => g.Id).ToList();
         var establishmentIds = cards.Select(g => g.EstablishmentId).Distinct().ToList();
         var establishments = await db.Establishments.AsNoTracking().Where(e => establishmentIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, e => new { e.Name, e.Slug }, ct);
-        var redemptions = (await db.GiftCardRedemptions.AsNoTracking().Where(r => ids.Contains(r.GiftCardId)).OrderByDescending(r => r.CreatedAt).ToListAsync(ct))
+        var redemptions = (await db.GiftCardRedemptions.AsNoTracking().Where(r => ids.Contains(r.GiftCardId) && r.ReturnedAt == null).OrderByDescending(r => r.CreatedAt).ToListAsync(ct))
             .GroupBy(r => r.GiftCardId)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<GiftCardRedemptionDto>)g.Select(r => new GiftCardRedemptionDto(r.Amount, r.CreatedAt)).ToList());
         var now = time.GetUtcNow();
