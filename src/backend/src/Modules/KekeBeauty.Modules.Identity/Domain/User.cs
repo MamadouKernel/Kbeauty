@@ -38,6 +38,7 @@ public sealed class User : Entity
     /// <summary>Lower-cased, trimmed e-mail (stored as citext, unique).</summary>
     public string Email { get; private set; } = string.Empty;
 
+    /// <summary>The person proved they own the address (reset link or Google). Not needed to sign in; required to become an administrator.</summary>
     public bool EmailConfirmed { get; private set; }
     public string? PasswordHash { get; private set; }
     public string FirstName { get; private set; } = string.Empty;
@@ -200,6 +201,17 @@ public sealed class User : Entity
     }
 
     public void RecordTotpStep(long step) => TotpLastStep = step;
+
+    /// <summary>Removes every way in that was set up before the owner of the address was known.</summary>
+    public void DropUnprovenAccess()
+    {
+        PasswordHash = null;
+        TotpSecretProtected = null;
+        TotpEnabled = false;
+        TotpLastStep = null;
+        ResetTotpFailures();
+        UnlinkPhone();
+    }
 
     public void LinkGoogle(string subject) => GoogleSubject = subject;
 

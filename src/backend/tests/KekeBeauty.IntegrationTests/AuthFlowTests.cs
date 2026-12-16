@@ -29,13 +29,10 @@ public sealed partial class AuthFlowTests(ApiFixture api)
         return Uri.UnescapeDataString(TokenPattern().Match(message.TextBody).Groups[1].Value);
     }
 
-    private async Task RegisterAndConfirmAsync(HttpClient client, string email, string role = "Client")
+    private async Task RegisterAsync(HttpClient client, string email, string role = "Client")
     {
         var register = await client.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequest(email, Password, "Awa", "Koné", role, true));
         register.StatusCode.Should().Be(HttpStatusCode.Accepted);
-
-        var confirm = await client.PostAsJsonAsync("/api/v1/auth/confirm-email", new ConfirmEmailRequest(LatestToken(email, "Confirmez")));
-        confirm.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     private static async Task<ChallengeResponse> LoginAsync(HttpClient client, string email, string? password = null)
@@ -72,7 +69,7 @@ public sealed partial class AuthFlowTests(ApiFixture api)
     }
 
     [Fact]
-    public async Task Login_is_refused_until_the_email_is_confirmed()
+    public async Task A_new_account_signs_in_at_once_without_any_mail()
     {
         using var client = api.CreateClient();
         var email = NewEmail();
@@ -81,8 +78,8 @@ public sealed partial class AuthFlowTests(ApiFixture api)
 
         var login = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, Password));
 
-        login.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await login.Content.ReadAsStringAsync()).Should().Contain("auth.email_not_confirmed");
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+        api.Emails.Messages.Should().NotContain(m => m.To == email);
     }
 
     [Fact]
@@ -99,16 +96,17 @@ public sealed partial class AuthFlowTests(ApiFixture api)
     }
 
     [Fact]
-    public async Task Registering_an_existing_email_looks_identical_and_warns_the_owner()
+    public async Task Registering_an_existing_email_is_refused_and_leaves_the_account_untouched()
     {
         using var client = api.CreateClient();
         var email = NewEmail();
-        await RegisterAndConfirmAsync(client, email);
+        await RegisterAsync(client, email);
 
         var again = await client.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequest(email, "Another-Pass-77", "Eve", "Autre", "Client", true));
 
-        again.StatusCode.Should().Be(HttpStatusCode.Accepted);
-        api.Emails.Messages.Should().Contain(m => m.To == email && m.Subject.Contains("déjà un compte", StringComparison.Ordinal));
+        again.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await again.Content.ReadAsStringAsync()).Should().Contain("auth.email_taken");
+        (await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, Password))).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -116,7 +114,7 @@ public sealed partial class AuthFlowTests(ApiFixture api)
     {
         using var client = api.CreateClient();
         var email = NewEmail();
-        await RegisterAndConfirmAsync(client, email);
+        await RegisterAsync(client, email);
 
         var login = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, Password));
 
@@ -132,7 +130,7 @@ public sealed partial class AuthFlowTests(ApiFixture api)
     {
         using var client = api.CreateClient();
         var clientEmail = NewEmail();
-        await RegisterAndConfirmAsync(client, clientEmail);
+        await RegisterAsync(client, clientEmail);
 
         var challenge = await LoginAsync(client, clientEmail);
         challenge.Status.Should().Be(ChallengeStatus.PasswordOnly);
@@ -146,7 +144,7 @@ public sealed partial class AuthFlowTests(ApiFixture api)
         // A partner cannot skip the second factor, and the password-only shortcut is refused for its challenge.
         using var partnerClient = api.CreateClient();
         var partnerEmail = NewEmail();
-        await RegisterAndConfirmAsync(partnerClient, partnerEmail, "PartnerOwner");
+        await RegisterAsync(partnerClient, partnerEmail, "PartnerOwner");
         var partnerChallenge = await LoginAsync(partnerClient, partnerEmail);
         partnerChallenge.Status.Should().Be(ChallengeStatus.TwoFactorSetupRequired);
 
@@ -159,7 +157,7 @@ public sealed partial class AuthFlowTests(ApiFixture api)
     {
         using var client = api.CreateClient();
         var email = NewEmail();
-        await RegisterAndConfirmAsync(client, email, "PartnerOwner");
+        await RegisterAsync(client, email, "PartnerOwner");
 
         // First sign-in: enrol Google Authenticator and receive recovery codes once.
         var (secret, enrolled) = await EnrollAsync(client, await LoginAsync(client, email));
@@ -203,7 +201,7 @@ public sealed partial class AuthFlowTests(ApiFixture api)
     {
         using var client = api.CreateClient();
         var email = NewEmail();
-        await RegisterAndConfirmAsync(client, email, "PartnerOwner");
+        await RegisterAsync(client, email, "PartnerOwner");
         var (_, enrolled) = await EnrollAsync(client, await LoginAsync(client, email));
         var recovery = enrolled.RecoveryCodes![0];
 
@@ -221,7 +219,7 @@ public sealed partial class AuthFlowTests(ApiFixture api)
     {
         using var client = api.CreateClient();
         var email = NewEmail();
-        await RegisterAndConfirmAsync(client, email);
+        await RegisterAsync(client, email);
 
         for (var attempt = 0; attempt < 5; attempt++)
         {
@@ -242,7 +240,7 @@ public sealed partial class AuthFlowTests(ApiFixture api)
     {
         using var client = api.CreateClient();
         var email = NewEmail();
-        await RegisterAndConfirmAsync(client, email, "PartnerOwner");
+        await RegisterAsync(client, email, "PartnerOwner");
         var (secret, _) = await EnrollAsync(client, await LoginAsync(client, email));
 
         api.Clock.Advance(TimeSpan.FromSeconds(30));
@@ -267,7 +265,7 @@ public sealed partial class AuthFlowTests(ApiFixture api)
     {
         using var client = api.CreateClient();
         var email = NewEmail();
-        await RegisterAndConfirmAsync(client, email, "PartnerOwner");
+        await RegisterAsync(client, email, "PartnerOwner");
         var (secret, _) = await EnrollAsync(client, await LoginAsync(client, email));
         api.Clock.Advance(TimeSpan.FromSeconds(30));
 
@@ -293,7 +291,7 @@ public sealed partial class AuthFlowTests(ApiFixture api)
     {
         using var client = api.CreateClient();
         var email = NewEmail();
-        await RegisterAndConfirmAsync(client, email, "PartnerOwner");
+        await RegisterAsync(client, email, "PartnerOwner");
         var (secret, _) = await EnrollAsync(client, await LoginAsync(client, email));
         api.Clock.Advance(TimeSpan.FromSeconds(30));
 
@@ -333,7 +331,7 @@ public sealed partial class AuthFlowTests(ApiFixture api)
     {
         using var client = api.CreateClient();
         var email = NewEmail();
-        await RegisterAndConfirmAsync(client, email, "PartnerOwner");
+        await RegisterAsync(client, email, "PartnerOwner");
         await EnrollAsync(client, await LoginAsync(client, email));
 
         (await client.PostAsJsonAsync("/api/v1/auth/forgot-password", new ForgotPasswordRequest(email))).StatusCode.Should().Be(HttpStatusCode.Accepted);
@@ -354,7 +352,7 @@ public sealed partial class AuthFlowTests(ApiFixture api)
     {
         using var client = api.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
         var email = NewEmail();
-        await RegisterAndConfirmAsync(client, email, "PartnerOwner");
+        await RegisterAsync(client, email, "PartnerOwner");
 
         var challenge = await LoginAsync(client, email);
         var setup = await client.PostAsJsonAsync("/api/v1/auth/2fa/setup", new ChallengeRequest(challenge.ChallengeToken));
@@ -382,7 +380,7 @@ public sealed partial class AuthFlowTests(ApiFixture api)
     {
         using var client = api.CreateClient();
         var email = NewEmail();
-        await RegisterAndConfirmAsync(client, email, "PartnerOwner");
+        await RegisterAsync(client, email, "PartnerOwner");
         var (_, enrolled) = await EnrollAsync(client, await LoginAsync(client, email));
 
         using var authorized = Authorized(api.CreateClient(), enrolled.AccessToken);
@@ -434,6 +432,23 @@ public sealed partial class AuthFlowTests(ApiFixture api)
         session.User.Email.Should().Be(email);
         session.User.Roles.Should().Equal("Client");
         session.User.TwoFactorEnabled.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Google_sign_in_shuts_out_whoever_registered_the_address_before_its_owner()
+    {
+        using var squatter = api.CreateClient();
+        using var owner = api.CreateClient();
+        var email = NewEmail();
+        await RegisterAsync(squatter, email);
+        var challenge = await LoginAsync(squatter, email);
+        (await squatter.PostAsJsonAsync("/api/v1/auth/complete-login", new ChallengeRequest(challenge.ChallengeToken))).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var google = await owner.PostAsJsonAsync("/api/v1/auth/google", new GoogleLoginRequest(FakeGoogleVerifier.TokenFor(email, "Awa", "Koné")));
+
+        google.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await squatter.PostAsync("/api/v1/auth/refresh", null)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await squatter.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, Password))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]

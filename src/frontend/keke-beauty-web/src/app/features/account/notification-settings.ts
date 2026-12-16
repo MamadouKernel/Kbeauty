@@ -111,9 +111,9 @@ import { ChannelService, NotificationPreferences } from '../../core/notification
           Rappels avant mes rendez-vous
         </label>
         <p class="hint">
-          Les notifications dans l'application et les e-mails de compte (confirmation d'adresse, mot
-          de passe oublié) sont toujours envoyés. Les SMS et WhatsApp ne partent que si ces canaux
-          sont ouverts par la plateforme.
+          Les notifications dans l'application et les e-mails de compte (mot de passe oublié) sont
+          toujours envoyés. Les SMS et WhatsApp ne partent que si ces canaux sont ouverts par la
+          plateforme.
         </p>
       </fieldset>
     }

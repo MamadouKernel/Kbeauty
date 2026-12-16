@@ -143,7 +143,7 @@ const ROLE_LABELS: Record<string, string> = {
           <h2 id="detail-title">{{ d.user.firstName }} {{ d.user.lastName }}</h2>
           <p>
             {{ d.user.email }} · {{ roleNames(d.user.roles) }} ·
-            {{ d.user.emailConfirmed ? 'e-mail confirmé' : 'e-mail non confirmé' }} ·
+            {{ d.user.emailConfirmed ? 'e-mail vérifié' : 'e-mail non vérifié' }} ·
             {{
               d.user.totpEnabled
                 ? 'double authentification active'

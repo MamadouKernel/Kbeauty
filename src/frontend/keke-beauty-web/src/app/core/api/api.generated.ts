@@ -10781,43 +10781,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/v1/auth/confirm-email': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          'application/json': components['schemas']['ConfirmEmailRequest'];
-        };
-      };
-      responses: {
-        /** @description OK */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content?: never;
-        };
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/v1/auth/forgot-password': {
     parameters: {
       query?: never;
@@ -12099,9 +12062,6 @@ export interface components {
       total: number;
       currencyCode: string;
       lines: components['schemas']['CommissionLineDto'][];
-    };
-    ConfirmEmailRequest: {
-      token: string;
     };
     ConsentState: {
       granted: boolean;

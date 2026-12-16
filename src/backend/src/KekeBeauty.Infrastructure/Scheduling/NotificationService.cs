@@ -169,7 +169,7 @@ public sealed class NotificationService(
     }
 
     /// <summary>
-    /// The same message by e-mail, to the address of the account when it is confirmed and the account is active. Billing messages are
+    /// The same message by e-mail, to the address of the account when the account is active. Billing messages are
     /// skipped: the billing job already e-mails the owners itself (with the establishment's name), so they would arrive twice.
     /// </summary>
     private async Task DeliverEmailAsync(Guid userId, string templateCode, string title, string body, DateTimeOffset createdAt, CancellationToken ct)
@@ -179,7 +179,7 @@ public sealed class NotificationService(
             return;
         }
 
-        var recipient = await db.Users.AsNoTracking().Where(u => u.Id == userId && u.EmailConfirmed && u.Status == UserStatus.Active)
+        var recipient = await db.Users.AsNoTracking().Where(u => u.Id == userId && u.Status == UserStatus.Active)
             .Select(u => new { u.Email, u.FirstName }).FirstOrDefaultAsync(ct);
         if (recipient is null || string.IsNullOrWhiteSpace(recipient.Email))
         {

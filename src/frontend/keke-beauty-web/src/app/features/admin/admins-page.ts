@@ -22,8 +22,9 @@ export const ADMIN_ROLE_OPTIONS = [
         <p class="eyebrow">Administration</p>
         <h1>Administrateurs</h1>
         <p class="auth-lead">
-          Le compte doit déjà exister (adresse e-mail confirmée). La personne devra configurer la
-          double authentification à sa prochaine connexion.
+          Le compte doit déjà exister et son adresse e-mail être vérifiée : la personne utilise «
+          Mot de passe oublié » une fois. La personne devra configurer la double authentification à
+          sa prochaine connexion.
         </p>
       </div>
 

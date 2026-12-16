@@ -19,12 +19,8 @@ export const routes: Routes = [
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/register/register').then((m) => m.Register),
   },
-  {
-    path: 'confirmation-email',
-    title: 'Confirmation de l’adresse e-mail — Keke Beauty',
-    loadComponent: () =>
-      import('./features/auth/confirm-email/confirm-email').then((m) => m.ConfirmEmail),
-  },
+  // Links of the confirmation mails sent before accounts opened at once.
+  { path: 'confirmation-email', redirectTo: 'connexion' },
   {
     path: 'mot-de-passe-oublie',
     title: 'Mot de passe oublié — Keke Beauty',

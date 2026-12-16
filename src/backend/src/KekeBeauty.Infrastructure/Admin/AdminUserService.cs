@@ -173,9 +173,15 @@ public sealed class AdminUserService(KekeBeautyDbContext db, AuditQueryService a
             return Result.Failure<AdminUserDto>(AdminErrors.AlreadyAdmin);
         }
 
-        if (user.Status != UserStatus.Active || !user.EmailConfirmed)
+        if (user.Status != UserStatus.Active)
         {
-            return Result.Failure<AdminUserDto>(AdminErrors.Invalid("Le compte doit être actif et son adresse e-mail confirmée."));
+            return Result.Failure<AdminUserDto>(AdminErrors.Invalid("Le compte doit être actif."));
+        }
+
+        // Anyone can register any address: never hand the back office to an account whose address was not proved.
+        if (!user.EmailConfirmed)
+        {
+            return Result.Failure<AdminUserDto>(AdminErrors.Invalid("L'adresse e-mail de ce compte n'est pas vérifiée. Demandez à la personne d'utiliser « Mot de passe oublié » une fois, puis réessayez."));
         }
 
         user.SetRoles([.. user.Roles, targetRole]);

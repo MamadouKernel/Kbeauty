@@ -41,7 +41,7 @@ Notation ASP.NET : `Section__Cle` (double souligné). **Aucun secret dans le dé
 | `Payments__Winipay__ApplyKey`, `__Token`, `__Env` | si `Winipay` | En-têtes `X-Merchant-Apply` et `X-Merchant-Token` du compte marchand WiniPayer, et `Env` = `test` (compte TEST) ou `prod` (obligatoire en production). Le jeton signe aussi nos URL de rappel |
 | `Payments__CinetPay__ApiKey`, `__SiteId`, `__SecretKey` | si `CinetPay` | Identifiants CinetPay. `SecretKey` signe les notifications |
 | `Payments__WebBaseUrl`, `Payments__ApiBaseUrl` | oui | URL publiques du site et de l'API (retour client et notification serveur : `{ApiBaseUrl}/api/v1/webhooks/payments/winipay` doit être joignable depuis Internet) |
-| `Email__Smtp__Host`, `__Port`, `__Security`, `__User`, `__Password`, `__FromAddress`, `__FromName` | oui | Relais SMTP (MailKit). `Security` : `StartTls` (port 587, défaut), `SslOnConnect` (port 465) ou `None` (relais de test local). **Sans lui, aucun e-mail (confirmation, mot de passe oublié, relances) n'est envoyé** ; en production l'API le signale au démarrage |
+| `Email__Smtp__Host`, `__Port`, `__Security`, `__User`, `__Password`, `__FromAddress`, `__FromName` | oui | Relais SMTP (MailKit). `Security` : `StartTls` (port 587, défaut), `SslOnConnect` (port 465) ou `None` (relais de test local). **Sans lui, aucun e-mail (mot de passe oublié, notifications, relances) n'est envoyé** ; en production l'API le signale au démarrage |
 | `Auth__Google__Enabled`, `Auth__Google__ClientId` | non | Connexion Google |
 | `Auth__PasswordHashIterations` | non | Itérations PBKDF2-HMAC-SHA512 des nouveaux hachages de mot de passe (défaut **210 000**, minimum imposé : une valeur plus basse est ignorée). Chaque tentative de connexion, même échouée, coûte ce calcul : sur un ordinateur portable modeste elle prend environ 0,7 s, sur un serveur récent environ 0,1 s. **Mesurez la latence sur votre matériel** avant de décider (visez environ 100 ms) |
 | `Auth__MaxFailedLogins`, `Auth__LockoutMinutes`, `Auth__TotpMaxLockoutHours` | non | Verrouillage : après `MaxFailedLogins` (5) échecs de mot de passe, le compte est verrouillé `LockoutMinutes` (15). **Le second facteur se verrouille à part et par compte** : 5 mauvais codes (authentificateur ou récupération) le verrouillent 15 minutes, puis le double à chaque récidive jusqu'à `TotpMaxLockoutHours` (24 h) ; un code juste remet tout à zéro. Le mot de passe, lui, n'est pas affecté |
@@ -333,7 +333,7 @@ En production sur le VPS, les secrets peuvent aussi être des fichiers `Zavu__Ap
 
 ## 15. E-mails par SMTP (MailKit)
 
-**Tout passe par l'e-mail** : les e-mails de compte (confirmation d'adresse, mot de passe oublié, reçus) **et** les notifications (demande envoyée, rendez-vous confirmé, rappels la veille et 2 h avant, annulation ou report, créneau libéré, invitation à revenir). L'application les envoie par SMTP avec **MailKit** : aucun fournisseur d'API, n'importe quel relais SMTP convient.
+**Tout passe par l'e-mail** : les e-mails de compte (mot de passe oublié, reçus) **et** les notifications (demande envoyée, rendez-vous confirmé, rappels la veille et 2 h avant, annulation ou report, créneau libéré, invitation à revenir). L'application les envoie par SMTP avec **MailKit** : aucun fournisseur d'API, n'importe quel relais SMTP convient.
 
 | Variable (`.env`) | Rôle |
 |---|---|

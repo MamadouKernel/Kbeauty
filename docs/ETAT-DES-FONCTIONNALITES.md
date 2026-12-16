@@ -7,7 +7,7 @@ Tests : 223 unitaires + 197 d'intégration (PostgreSQL et Redis réels via Testc
 
 ## Écarts assumés par rapport au cahier des charges
 
-- **Connexion** : e-mail + mot de passe + double authentification TOTP obligatoire (au lieu du téléphone + OTP SMS), sur votre décision ; connexion Google optionnelle ; connexion par code WhatsApp prête mais ⏸.
+- **Connexion** : e-mail + mot de passe (au lieu du téléphone + OTP SMS), sans e-mail de confirmation, sur votre décision ; double authentification TOTP obligatoire pour les professionnels, employés et administrateurs, facultative pour les clients ; connexion Google optionnelle ; connexion par code WhatsApp prête mais ⏸.
 - **« Durée des OTP »** : interprétée comme la **durée de session** (déconnexion après inactivité, 60 minutes, réglable par l'admin).
 - **Tâches planifiées** : services d'arrière-plan .NET au lieu de Hangfire.
 - **PDF des factures** : écrivain PDF maison (QuestPDF et ImageSharp écartés pour leur licence) ; SkiaSharp pour les images.
@@ -17,7 +17,7 @@ Tests : 223 unitaires + 197 d'intégration (PostgreSQL et Redis réels via Testc
 
 | Exigence | État | Remarque |
 |---|---|---|
-| AUTH-01 Inscription / connexion | ✅ | E-mail + mot de passe + TOTP (et connexion Google quand activée), avec option **« Se souvenir de cet appareil pendant 30 jours »** (cookie `kb_td` HttpOnly) permettant d'éviter la saisie du code 2FA sur un appareil de confiance, et liste/révocation des appareils de confiance depuis « Mon compte » |
+| AUTH-01 Inscription / connexion | ✅ | Compte actif dès l'inscription. E-mail + mot de passe, + TOTP sauf pour les clients qui ne l'ont pas activé (et connexion Google quand activée), avec option **« Se souvenir de cet appareil pendant 30 jours »** (cookie `kb_td` HttpOnly) permettant d'éviter la saisie du code 2FA sur un appareil de confiance, et liste/révocation des appareils de confiance depuis « Mon compte » |
 | AUTH-01 bis Connexion / liaison WhatsApp | ⏸ | Connexion par code OTP WhatsApp sur `/connexion` (quand `Auth:WhatsApp:Enabled=true`) et liaison du numéro depuis « Mon compte » ; **aucun fournisseur WhatsApp Business n'est branché** en production : les messages vont au journal |
 | AUTH-02 Comptes admin et rôles fins | ✅ | SuperAdmin créé au démarrage ; attribution, modification et révocation des rôles administrateurs fins (`Admin`, `AdminKyc`, `AdminSupport`, `AdminAccountant`) par un SuperAdmin dans `/admin/administrateurs`, avec filtrage des écrans et politiques d'autorisation par périmètre |
 | AUTH-03 Sessions et inactivité | ✅ | Liste, révocation, suspension ; **déconnexion après inactivité réglable** (60 min par défaut), côté serveur et dans l'application, avec **bannière d'avertissement 60 secondes avant expiration** et bouton « Rester connecté(e) » |

@@ -1,7 +1,6 @@
 using FluentAssertions;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.RegularExpressions;
 using KekeBeauty.Infrastructure.Persistence;
 using KekeBeauty.Modules.Identity.Application;
 using Microsoft.EntityFrameworkCore;
@@ -11,19 +10,16 @@ using SkiaSharp;
 
 namespace KekeBeauty.IntegrationTests;
 
-/// <summary>A signed-in test user (confirmed e-mail, Google Authenticator enrolled) with an authorised HTTP client.</summary>
+/// <summary>A signed-in test user (Google Authenticator enrolled when the role needs it) with an authorised HTTP client.</summary>
 internal sealed record UserSession(HttpClient Client, Guid UserId, string Email) : IDisposable
 {
     public void Dispose() => Client.Dispose();
 }
 
 /// <summary>Creates throw-away accounts through the real registration and 2FA endpoints.</summary>
-internal static partial class TestAccounts
+internal static class TestAccounts
 {
     public static string Password => TestSecrets.Password;
-
-    [GeneratedRegex(@"token=([^\s&]+)")]
-    private static partial Regex TokenPattern();
 
     public static Task<UserSession> ClientAsync(ApiFixture api) => SignUpAsync(api, "Client", promoteTo: null);
 
@@ -61,9 +57,6 @@ internal static partial class TestAccounts
         var email = $"{role.ToLowerInvariant()}{Guid.NewGuid():N}@example.com";
 
         (await client.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequest(email, Password, firstName, lastName, role, true))).EnsureSuccessStatusCode();
-        var message = api.Emails.Messages.Last(m => m.To == email && m.Subject.Contains("Confirmez", StringComparison.OrdinalIgnoreCase));
-        var token = Uri.UnescapeDataString(TokenPattern().Match(message.TextBody).Groups[1].Value);
-        (await client.PostAsJsonAsync("/api/v1/auth/confirm-email", new ConfirmEmailRequest(token))).EnsureSuccessStatusCode();
 
         if (promoteTo is not null)
         {

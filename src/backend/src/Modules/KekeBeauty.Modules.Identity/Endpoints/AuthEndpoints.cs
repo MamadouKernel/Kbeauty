@@ -29,9 +29,6 @@ public static class AuthEndpoints
         group.MapPost("/register", async (RegisterRequest request, AuthService auth, CancellationToken ct) =>
             Respond(await auth.RegisterAsync(request, ct), () => Results.Accepted()));
 
-        group.MapPost("/confirm-email", async (ConfirmEmailRequest request, AuthService auth, CancellationToken ct) =>
-            Respond(await auth.ConfirmEmailAsync(request.Token, ct), Results.NoContent));
-
         group.MapPost("/forgot-password", async (ForgotPasswordRequest request, AuthService auth, CancellationToken ct) =>
             Respond(await auth.ForgotPasswordAsync(request.Email, ct), () => Results.Accepted()));
 
@@ -138,7 +135,8 @@ public static class AuthEndpoints
         var status = statusOverride ?? error.Code switch
         {
             "auth.invalid_credentials" or "auth.challenge_expired" => StatusCodes.Status401Unauthorized,
-            "auth.email_not_confirmed" or "auth.account_suspended" => StatusCodes.Status403Forbidden,
+            "auth.account_suspended" => StatusCodes.Status403Forbidden,
+            "auth.email_taken" => StatusCodes.Status409Conflict,
             "auth.account_locked" => StatusCodes.Status423Locked,
             "auth.provider_disabled" => StatusCodes.Status404NotFound,
             _ => StatusCodes.Status400BadRequest,

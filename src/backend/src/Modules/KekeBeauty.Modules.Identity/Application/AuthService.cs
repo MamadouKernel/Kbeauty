@@ -63,14 +63,8 @@ public sealed partial class AuthService(
         var existing = await db.Users.AnyAsync(u => u.Email == emailAddress, ct);
         if (existing)
         {
-            // Same answer as a fresh registration: never reveal whether an account exists.
-            await email.SendAsync(
-                new EmailMessage(
-                    emailAddress,
-                    "Vous avez déjà un compte Keke Beauty",
-                    $"Quelqu'un a tenté de créer un compte avec cette adresse, mais un compte existe déjà.\n\nMot de passe oublié ? {WebUrl("mot-de-passe-oublie")}\n\nSi ce n'était pas vous, ignorez ce message."),
-                ct);
-            return Result.Success();
+            // Accounts open at once, without a mail: signing in after a "success" would reveal it anyway, so say it plainly.
+            return Result.Failure(AuthErrors.EmailTaken);
         }
 
         var now = time.GetUtcNow();
@@ -78,7 +72,6 @@ public sealed partial class AuthService(
         user.AcceptTerms(now);
         user.SetPassword(hasher.HashPassword(user, request.Password));
         db.Users.Add(user);
-        var token = IssueEmailToken(user, EmailTokenPurpose.ConfirmEmail, now.AddHours(Options.ConfirmEmailHours));
 
         try
         {
@@ -86,31 +79,10 @@ public sealed partial class AuthService(
         }
         catch (DbUpdateException)
         {
-            // Lost a race with a concurrent registration of the same e-mail: behave as "already registered".
-            return Result.Success();
+            // Lost a race with a concurrent registration of the same e-mail.
+            return Result.Failure(AuthErrors.EmailTaken);
         }
 
-        await email.SendAsync(
-            new EmailMessage(
-                emailAddress,
-                "Confirmez votre adresse e-mail — Keke Beauty",
-                $"Bonjour {firstName},\n\nBienvenue sur Keke Beauty. Confirmez votre adresse e-mail (lien valable {Options.ConfirmEmailHours} h) :\n{WebUrl("confirmation-email", token)}\n\nSi vous n'êtes pas à l'origine de cette inscription, ignorez ce message."),
-            ct);
-        return Result.Success();
-    }
-
-    public async Task<Result> ConfirmEmailAsync(string? token, CancellationToken ct)
-    {
-        var emailToken = await FindEmailTokenAsync(token, EmailTokenPurpose.ConfirmEmail, ct);
-        if (emailToken is null)
-        {
-            return Result.Failure(AuthErrors.InvalidToken);
-        }
-
-        var user = await db.Users.FirstAsync(u => u.Id == emailToken.UserId, ct);
-        user.ConfirmEmail();
-        emailToken.Consume(time.GetUtcNow());
-        await db.SaveChangesAsync(ct);
         return Result.Success();
     }
 
@@ -193,11 +165,6 @@ public sealed partial class AuthService(
             return Result.Failure<ChallengeResponse>(AuthErrors.AccountSuspended);
         }
 
-        if (!user.EmailConfirmed)
-        {
-            return Result.Failure<ChallengeResponse>(AuthErrors.EmailNotConfirmed);
-        }
-
         if (verification == PasswordVerificationResult.SuccessRehashNeeded)
         {
             user.SetPassword(hasher.HashPassword(user, request.Password!));
@@ -231,6 +198,13 @@ public sealed partial class AuthService(
 
         if (user.GoogleSubject is null)
         {
+            if (!user.EmailConfirmed)
+            {
+                // Registration does not prove the address: whoever opened this account may not be its owner, so their access ends here.
+                user.DropUnprovenAccess();
+                await RevokeAllSessionsAsync(user.Id, time.GetUtcNow(), ct);
+            }
+
             user.LinkGoogle(identity.Subject);
         }
 

@@ -43,7 +43,9 @@ public sealed class RefreshToken : Entity
 
 public enum EmailTokenPurpose
 {
+    /// <summary>No longer issued (accounts open without a confirmation mail); kept so that older rows can still be read.</summary>
     ConfirmEmail,
+
     ResetPassword,
 }
 

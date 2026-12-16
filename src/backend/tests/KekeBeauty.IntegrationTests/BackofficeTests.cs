@@ -98,6 +98,10 @@ public sealed class BackofficeTests(ApiFixture api)
         (await admin.Client.PostAsJsonAsync($"{Admin}/admins", new { email = partner.Email })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await superAdmin.Client.PostAsJsonAsync($"{Admin}/admins", new { email = "nobody@example.com" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
+        // The address was never proved (no reset link, no Google): refused until it is.
+        (await superAdmin.Client.PostAsJsonAsync($"{Admin}/admins", new { email = partner.Email })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        await WithDbAsync(db => db.Users.Where(u => u.Email == partner.Email).ExecuteUpdateAsync(set => set.SetProperty(u => u.EmailConfirmed, true)));
+
         var granted = await superAdmin.Client.PostAsJsonAsync($"{Admin}/admins", new { email = partner.Email });
         granted.StatusCode.Should().Be(HttpStatusCode.OK);
         (await granted.Content.ReadFromJsonAsync<AdminUserDto>())!.Roles.Should().Contain("Admin");

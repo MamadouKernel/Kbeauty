@@ -5,8 +5,6 @@ namespace KekeBeauty.Modules.Identity.Application;
 // ───────── Requests ─────────
 public sealed record RegisterRequest(string Email, string Password, string FirstName, string LastName, string Role, bool AcceptTerms = false);
 
-public sealed record ConfirmEmailRequest(string Token);
-
 public sealed record ForgotPasswordRequest(string Email);
 
 public sealed record ResetPasswordRequest(string Token, string NewPassword);
@@ -82,7 +80,7 @@ public static class AuthErrors
     public static readonly Error TermsRequired = new("auth.terms_required", "Vous devez accepter les conditions d'utilisation et la politique de confidentialité.");
     public static readonly Error InvalidRole = new("auth.invalid_role", "Type de compte invalide.");
     public static readonly Error InvalidCredentials = new("auth.invalid_credentials", "E-mail ou mot de passe incorrect.");
-    public static readonly Error EmailNotConfirmed = new("auth.email_not_confirmed", "Confirmez votre adresse e-mail avant de vous connecter.");
+    public static readonly Error EmailTaken = new("auth.email_taken", "Un compte existe déjà avec cette adresse. Connectez-vous ou utilisez « Mot de passe oublié ».");
     public static readonly Error AccountLocked = new("auth.account_locked", "Compte temporairement verrouillé après trop d'échecs. Réessayez plus tard.");
     public static readonly Error AccountSuspended = new("auth.account_suspended", "Ce compte est suspendu.");
     public static readonly Error InvalidToken = new("auth.invalid_token", "Lien invalide ou expiré.");

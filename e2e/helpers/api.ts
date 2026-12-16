@@ -1,7 +1,6 @@
 import { APIRequestContext, expect } from '@playwright/test';
 import { png } from './files';
 import { PASSWORD, sql, uniqueEmail } from './env';
-import { tokenIn, waitForMail } from './mail';
 import { freshCode } from './totp';
 
 export type Role = 'Client' | 'PartnerOwner';
@@ -39,7 +38,7 @@ async function ok(response: Answer): Promise<void> {
   expect(response.ok(), await response.text()).toBeTruthy();
 }
 
-/** Registers, confirms the e-mail (through Mailpit), optionally promotes, and enrols two-factor authentication. */
+/** Registers, optionally promotes, and enrols two-factor authentication. */
 export async function createAccount(
   request: APIRequestContext,
   role: Role,
@@ -51,8 +50,6 @@ export async function createAccount(
       data: { email, password: PASSWORD, firstName: 'Awa', lastName: 'Koné', role, acceptTerms: true },
     }),
   );
-  const message = await waitForMail(email, /Confirmez/i);
-  await ok(await request.post('/api/v1/auth/confirm-email', { data: { token: tokenIn(message) } }));
 
   if (promoteTo) {
     sql(`UPDATE identity.users SET roles = ARRAY['${promoteTo}'] WHERE email = '${email}'`);

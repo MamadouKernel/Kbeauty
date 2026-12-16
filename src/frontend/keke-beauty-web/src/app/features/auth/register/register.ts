@@ -7,7 +7,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   LucideArrowRight,
   LucideCircle,
@@ -174,174 +174,162 @@ import { AuthService } from '../../../core/auth/auth.service';
       [accent]="isPro() ? 'salon.' : 'Keke Beauty.'"
       [points]="isPro() ? proPoints : clientPoints"
     >
-      @if (done()) {
-        <p class="eyebrow">Presque terminé</p>
-        <h1 id="register-title">Vérifiez votre boîte mail</h1>
-        <p class="form-success" role="status">
-          Si cette adresse peut être utilisée, un e-mail de confirmation vient de lui être envoyé.
-          Cliquez sur le lien qu’il contient pour activer votre compte.
-        </p>
-        <a class="btn btn-ghost" routerLink="/connexion">Aller à la connexion</a>
-      } @else {
-        <p class="eyebrow">Inscription gratuite</p>
-        <h1 id="register-title">Créer un compte</h1>
+      <p class="eyebrow">Inscription gratuite</p>
+      <h1 id="register-title">Créer un compte</h1>
 
-        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-          <fieldset class="roles">
-            <legend>Vous êtes</legend>
-            <label class="role">
-              <input type="radio" formControlName="role" value="Client" />
-              <span class="icon"><svg lucideSparkles aria-hidden="true"></svg></span>
-              <strong>Client</strong>
-              <span>Je cherche un soin et je réserve.</span>
-            </label>
-            <label class="role">
-              <input type="radio" formControlName="role" value="PartnerOwner" />
-              <span class="icon"><svg lucideStore aria-hidden="true"></svg></span>
-              <strong>Professionnel</strong>
-              <span>Je gère un salon, un spa ou une onglerie.</span>
-            </label>
-          </fieldset>
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <fieldset class="roles">
+          <legend>Vous êtes</legend>
+          <label class="role">
+            <input type="radio" formControlName="role" value="Client" />
+            <span class="icon"><svg lucideSparkles aria-hidden="true"></svg></span>
+            <strong>Client</strong>
+            <span>Je cherche un soin et je réserve.</span>
+          </label>
+          <label class="role">
+            <input type="radio" formControlName="role" value="PartnerOwner" />
+            <span class="icon"><svg lucideStore aria-hidden="true"></svg></span>
+            <strong>Professionnel</strong>
+            <span>Je gère un salon, un spa ou une onglerie.</span>
+          </label>
+        </fieldset>
 
-          <div class="pair">
-            <div class="field">
-              <label for="reg-first">Prénom</label>
-              <input
-                pInputText
-                id="reg-first"
-                formControlName="firstName"
-                autocomplete="given-name"
-                placeholder="Ex. : Awa"
-              />
-              @if (invalid(form.controls.firstName)) {
-                <p class="field-error" role="alert">Indiquez votre prénom.</p>
-              }
-            </div>
-            <div class="field">
-              <label for="reg-last">Nom</label>
-              <input
-                pInputText
-                id="reg-last"
-                formControlName="lastName"
-                autocomplete="family-name"
-                placeholder="Ex. : Koné"
-              />
-              @if (invalid(form.controls.lastName)) {
-                <p class="field-error" role="alert">Indiquez votre nom.</p>
-              }
-            </div>
-          </div>
-
+        <div class="pair">
           <div class="field">
-            <label for="reg-email">Adresse e-mail</label>
+            <label for="reg-first">Prénom</label>
             <input
               pInputText
-              id="reg-email"
-              type="email"
-              formControlName="email"
-              autocomplete="email"
-              inputmode="email"
-              placeholder="vous@exemple.com"
+              id="reg-first"
+              formControlName="firstName"
+              autocomplete="given-name"
+              placeholder="Ex. : Awa"
             />
-            @if (invalid(form.controls.email)) {
-              <p class="field-error" role="alert">Saisissez une adresse e-mail valide.</p>
+            @if (invalid(form.controls.firstName)) {
+              <p class="field-error" role="alert">Indiquez votre prénom.</p>
             }
           </div>
-
-          <div class="pair">
-            <div class="field">
-              <label for="reg-password">Mot de passe</label>
-              <p-password
-                inputId="reg-password"
-                formControlName="password"
-                autocomplete="new-password"
-                [feedback]="false"
-                [toggleMask]="true"
-                [fluid]="true"
-              />
-              @if (invalid(form.controls.password)) {
-                <p class="field-error" role="alert">
-                  Le mot de passe ne respecte pas encore les règles ci-dessous.
-                </p>
-              }
-            </div>
-            <div class="field">
-              <label for="reg-confirm">Confirmer le mot de passe</label>
-              <p-password
-                inputId="reg-confirm"
-                formControlName="confirmPassword"
-                autocomplete="new-password"
-                [feedback]="false"
-                [toggleMask]="true"
-                [fluid]="true"
-              />
-              @if (mismatch()) {
-                <p class="field-error" role="alert">
-                  Les deux mots de passe ne sont pas identiques.
-                </p>
-              }
-            </div>
-          </div>
-          <ul class="rules" aria-label="Règles du mot de passe">
-            @for (rule of rules(); track rule.label) {
-              <li [class.ok]="rule.ok">
-                @if (rule.ok) {
-                  <svg lucideCircleCheck aria-hidden="true"></svg>
-                } @else {
-                  <svg lucideCircle aria-hidden="true"></svg>
-                }
-                {{ rule.label
-                }}<span class="visually-hidden">{{
-                  rule.ok ? ' : respecté' : ' : à respecter'
-                }}</span>
-              </li>
-            }
-          </ul>
-
           <div class="field">
-            <label class="consent">
-              <input type="checkbox" formControlName="acceptTerms" />
-              <span>
-                J’accepte les
-                <a class="link" routerLink="/cgu" target="_blank">conditions d’utilisation</a>
-                et la
-                <a class="link" routerLink="/confidentialite" target="_blank"
-                  >politique de confidentialité</a
-                >.
-              </span>
-            </label>
-            @if (invalid(form.controls.acceptTerms)) {
+            <label for="reg-last">Nom</label>
+            <input
+              pInputText
+              id="reg-last"
+              formControlName="lastName"
+              autocomplete="family-name"
+              placeholder="Ex. : Koné"
+            />
+            @if (invalid(form.controls.lastName)) {
+              <p class="field-error" role="alert">Indiquez votre nom.</p>
+            }
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="reg-email">Adresse e-mail</label>
+          <input
+            pInputText
+            id="reg-email"
+            type="email"
+            formControlName="email"
+            autocomplete="email"
+            inputmode="email"
+            placeholder="vous@exemple.com"
+          />
+          @if (invalid(form.controls.email)) {
+            <p class="field-error" role="alert">Saisissez une adresse e-mail valide.</p>
+          }
+        </div>
+
+        <div class="pair">
+          <div class="field">
+            <label for="reg-password">Mot de passe</label>
+            <p-password
+              inputId="reg-password"
+              formControlName="password"
+              autocomplete="new-password"
+              [feedback]="false"
+              [toggleMask]="true"
+              [fluid]="true"
+            />
+            @if (invalid(form.controls.password)) {
               <p class="field-error" role="alert">
-                Vous devez accepter les conditions pour créer un compte.
+                Le mot de passe ne respecte pas encore les règles ci-dessous.
               </p>
             }
           </div>
-
-          @if (error()) {
-            <p class="form-error" role="alert">{{ error() }}</p>
-          }
-
-          <button class="btn btn-primary submit" type="submit" [disabled]="busy()">
-            {{ busy() ? 'Création en cours…' : 'Créer mon compte' }}
-            @if (!busy()) {
-              <svg lucideArrowRight aria-hidden="true"></svg>
+          <div class="field">
+            <label for="reg-confirm">Confirmer le mot de passe</label>
+            <p-password
+              inputId="reg-confirm"
+              formControlName="confirmPassword"
+              autocomplete="new-password"
+              [feedback]="false"
+              [toggleMask]="true"
+              [fluid]="true"
+            />
+            @if (mismatch()) {
+              <p class="field-error" role="alert">Les deux mots de passe ne sont pas identiques.</p>
             }
-          </button>
-        </form>
+          </div>
+        </div>
+        <ul class="rules" aria-label="Règles du mot de passe">
+          @for (rule of rules(); track rule.label) {
+            <li [class.ok]="rule.ok">
+              @if (rule.ok) {
+                <svg lucideCircleCheck aria-hidden="true"></svg>
+              } @else {
+                <svg lucideCircle aria-hidden="true"></svg>
+              }
+              {{ rule.label
+              }}<span class="visually-hidden">{{
+                rule.ok ? ' : respecté' : ' : à respecter'
+              }}</span>
+            </li>
+          }
+        </ul>
 
-        <p class="auth-switch">
-          Vous avez déjà un compte ? <a class="link" routerLink="/connexion">Se connecter</a>
-        </p>
-      }
+        <div class="field">
+          <label class="consent">
+            <input type="checkbox" formControlName="acceptTerms" />
+            <span>
+              J’accepte les
+              <a class="link" routerLink="/cgu" target="_blank">conditions d’utilisation</a>
+              et la
+              <a class="link" routerLink="/confidentialite" target="_blank"
+                >politique de confidentialité</a
+              >.
+            </span>
+          </label>
+          @if (invalid(form.controls.acceptTerms)) {
+            <p class="field-error" role="alert">
+              Vous devez accepter les conditions pour créer un compte.
+            </p>
+          }
+        </div>
+
+        @if (error()) {
+          <p class="form-error" role="alert">{{ error() }}</p>
+        }
+
+        <button class="btn btn-primary submit" type="submit" [disabled]="busy()">
+          {{ busy() ? 'Création en cours…' : 'Créer mon compte' }}
+          @if (!busy()) {
+            <svg lucideArrowRight aria-hidden="true"></svg>
+          }
+        </button>
+      </form>
+
+      <p class="auth-switch">
+        Vous avez déjà un compte ? <a class="link" routerLink="/connexion">Se connecter</a>
+      </p>
     </app-auth-layout>
   `,
 })
 export class Register {
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   protected readonly busy = signal(false);
-  protected readonly done = signal(false);
   protected readonly error = signal('');
 
   protected readonly form = inject(NonNullableFormBuilder).group({
@@ -414,7 +402,7 @@ export class Register {
       // The confirmation is checked here and never sent.
       const { role, firstName, lastName, email, password, acceptTerms } = this.form.getRawValue();
       await this.auth.register({ role, firstName, lastName, email, password, acceptTerms });
-      this.done.set(true);
+      await this.signIn(email, password);
     } catch (error) {
       this.error.set(
         problemMessage(error, 'Inscription impossible. Vérifiez les informations saisies.'),
@@ -422,5 +410,14 @@ export class Register {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** The account exists from here on: if signing in fails, the sign-in page takes over instead of this form. */
+  private async signIn(email: string, password: string): Promise<void> {
+    const next = await this.auth.login(email, password).then(
+      () => '/verification',
+      () => '/connexion',
+    );
+    await this.router.navigate([next], { queryParamsHandling: 'preserve' });
   }
 }

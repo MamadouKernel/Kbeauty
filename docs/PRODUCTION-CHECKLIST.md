@@ -30,7 +30,7 @@ Légende : ✅ fait dans le code · 🔧 à faire par l'exploitant avant l'ouver
 | Service | Rôle | État dans le code | À faire avant l'ouverture |
 |---|---|---|---|
 | **WiniPayer** | Paiement des abonnements, virements | ✅ Bac à sable vérifié | PROD, domaine, premier paiement réel, virements (voir ci-dessus) |
-| **Relais SMTP** (SendGrid, Brevo, Mailgun…) | E-mails de compte (confirmation, mot de passe oublié) | ✅ Client MailKit, vérifié contre Mailpit seulement | **Bloquant** : relais réel, domaine avec SPF, DKIM, DMARC, test d'envoi réel |
+| **Relais SMTP** (SendGrid, Brevo, Mailgun…) | E-mails de compte (mot de passe oublié) et notifications | ✅ Client MailKit, vérifié contre Mailpit seulement | **Bloquant** : relais réel, domaine avec SPF, DKIM, DMARC, test d'envoi réel |
 | **LeTexto** | SMS et e-mails | ⏸ Client écrit, configuration **en commentaire** | Décommenter `LETEXTO_*`, clé API, expéditeur, envoi réel, `LETEXTO_WEBHOOK_SECRET` |
 | **WhatsApp Business (Zavu)** | Code de connexion, notifications | 🟡 Connecteur et webhook écrits et testés contre un faux Zavu ; **aucun envoi réel** | Compte Zavu, clé `zv_test_` puis `zv_live_`, webhook et secret, numéro +225 et entreprise vérifiée chez Meta, modèles approuvés (`scripts/zavu_templates.py`), DEPLOYMENT.md §14 |
 | **Tuiles de carte** (OpenStreetMap) | Fonds de carte | ✅ Servies par votre propre site (relais nginx avec cache), aucun CDN | Gratuit sans garantie de service et soumis à une politique d'usage : prévoir un fournisseur dédié à l'ouverture au public |

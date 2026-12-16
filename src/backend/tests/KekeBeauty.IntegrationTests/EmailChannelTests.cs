@@ -95,16 +95,20 @@ public sealed class EmailChannelTests(ApiFixture api)
     }
 
     [Fact]
-    public async Task An_unconfirmed_address_receives_nothing()
+    public async Task A_suspended_account_receives_nothing()
     {
         await ResetChannelsAsync();
         using var client = api.CreateClient();
-        var email = $"unconfirmed{Guid.NewGuid():N}@example.com";
+        var email = $"suspended{Guid.NewGuid():N}@example.com";
         (await client.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequest(email, TestAccounts.Password, "Awa", "Koné", "Client", true))).EnsureSuccessStatusCode();
         Guid userId;
         await using (var scope = api.Services.CreateAsyncScope())
         {
-            userId = await scope.ServiceProvider.GetRequiredService<KekeBeautyDbContext>().Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync();
+            var db = scope.ServiceProvider.GetRequiredService<KekeBeautyDbContext>();
+            var user = await db.Users.SingleAsync(u => u.Email == email);
+            user.Suspend();
+            await db.SaveChangesAsync();
+            userId = user.Id;
         }
 
         await NotifyAsync(userId);

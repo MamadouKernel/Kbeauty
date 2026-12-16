@@ -1,12 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { createAccount } from '../helpers/api';
 import { PASSWORD, uniqueEmail } from '../helpers/env';
-import { tokenIn, waitForMail } from '../helpers/mail';
 import { freshCode } from '../helpers/totp';
 import { signIn } from '../helpers/ui';
 
 test.describe('Accounts', () => {
-  test('a partner registers, confirms the e-mail, enrols Google Authenticator and signs in again', async ({
+  test('a partner registers, enrols Google Authenticator and signs in again', async ({
     page,
     browser,
   }) => {
@@ -22,17 +21,8 @@ test.describe('Accounts', () => {
     await page.getByLabel('Confirmer le mot de passe').fill(PASSWORD);
     await page.getByLabel(/J’accepte les/).check();
     await page.getByRole('button', { name: 'Créer mon compte' }).click();
-    await expect(page.getByRole('heading', { name: 'Vérifiez votre boîte mail' })).toBeVisible();
 
-    const message = await waitForMail(email, /Confirmez/i);
-    await page.goto(`/confirmation-email?token=${encodeURIComponent(tokenIn(message))}`);
-    await expect(page.getByRole('heading', { name: 'Adresse confirmée' })).toBeVisible();
-
-    // First sign-in: the account must enrol two-factor authentication before it gets a session.
-    await page.getByRole('link', { name: 'Se connecter' }).first().click();
-    await page.getByLabel('Adresse e-mail').fill(email);
-    await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD);
-    await page.getByRole('button', { name: 'Se connecter' }).click();
+    // The account opens at once, but it must enrol two-factor authentication before it gets a session.
     await expect(page.getByRole('heading', { name: 'Activer Google Authenticator' })).toBeVisible();
     // textContent: the key is checked as written in the page, whatever font the browser can draw it with.
     const secret = ((await page.locator('.secret code').textContent()) ?? '').replace(/\s/g, '');

@@ -65,10 +65,6 @@ export class AuthService {
     await firstValueFrom(this.http.post<void>('/api/v1/auth/register', payload));
   }
 
-  async confirmEmail(token: string): Promise<void> {
-    await firstValueFrom(this.http.post<void>('/api/v1/auth/confirm-email', { token }));
-  }
-
   async forgotPassword(email: string): Promise<void> {
     await firstValueFrom(this.http.post<void>('/api/v1/auth/forgot-password', { email }));
   }

@@ -21,6 +21,13 @@ public sealed class Lot6AccessAndSecurityTests(ApiFixture api)
         using var superAdmin = await TestAccounts.SuperAdminAsync(api);
         using var kycCandidate = await TestAccounts.ClientAsync(api);
 
+        // Only an account whose address was proved may become an administrator (reset link or Google in real life).
+        await using (var scope = api.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<KekeBeautyDbContext>().Users.Where(u => u.Id == kycCandidate.UserId)
+                .ExecuteUpdateAsync(set => set.SetProperty(u => u.EmailConfirmed, true));
+        }
+
         // Grant AdminKyc role
         var grantResp = await superAdmin.Client.PostAsJsonAsync(
             $"{Admin}/admins",

@@ -153,7 +153,8 @@ describe('authentication pages', () => {
       http.expectNone('/api/v1/auth/register');
     });
 
-    it('sends the registration and then asks the user to check their mailbox', async () => {
+    it('creates the account and signs the person in straight away', async () => {
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
       const fixture = TestBed.createComponent(Register);
       fixture.detectChanges();
       const el = fixture.nativeElement as HTMLElement;
@@ -177,10 +178,42 @@ describe('authentication pages', () => {
       expect(request.request.body).not.toHaveProperty('confirmPassword');
       request.flush(null, { status: 202, statusText: 'Accepted' });
 
-      await eventually(fixture, () =>
-        expect(el.textContent).toContain('Vérifiez votre boîte mail'),
+      const login = await vi.waitFor(() => http.expectOne('/api/v1/auth/login'));
+      expect(login.request.body).toEqual({ email: 'awa@example.com', password: PASSWORD });
+      login.flush({ status: 'PasswordOnly', challengeToken: 'c1' });
+
+      await vi.waitFor(() =>
+        expect(navigate).toHaveBeenCalledWith(['/verification'], {
+          queryParamsHandling: 'preserve',
+        }),
       );
     });
+
+    it('says when the address already has an account', async () => {
+      const fixture = TestBed.createComponent(Register);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+
+      type(el, '#reg-first', 'Awa');
+      type(el, '#reg-last', 'Koné');
+      type(el, '#reg-email', 'awa@example.com');
+      type(el, '#reg-password', PASSWORD);
+      type(el, '#reg-confirm', PASSWORD);
+      el.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+      el.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+
+      const request = await vi.waitFor(() => http.expectOne('/api/v1/auth/register'));
+      request.flush(
+        { title: 'Un compte existe déjà avec cette adresse.', code: 'auth.email_taken' },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      await eventually(fixture, () =>
+        expect(el.textContent).toContain('Un compte existe déjà avec cette adresse.'),
+      );
+      http.expectNone('/api/v1/auth/login');
+    });
+
     it('does not send anything until the terms are accepted', async () => {
       const fixture = TestBed.createComponent(Register);
       fixture.detectChanges();

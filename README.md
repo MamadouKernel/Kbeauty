@@ -34,12 +34,11 @@ Les migrations et le seed (Côte d'Ivoire, communes d'Abidjan, 7 catégories) s'
 
 ## Authentification (lot 1)
 
-Connexion par **e-mail + mot de passe**, avec **Google Authenticator (TOTP) obligatoire pour tous** ; connexion Google
+Connexion par **e-mail + mot de passe**, avec **Google Authenticator (TOTP) obligatoire pour les professionnels, employés et administrateurs**, facultatif pour les clients ; connexion Google
 prête mais **désactivée** (WhatsApp : désactivé, non implémenté).
 
-- **Premier compte :** `/inscription` → l'e-mail de confirmation est *journalisé* en développement :
-  `docker compose logs api | findstr confirmation-email` (aucun SMTP réel avant le lot des notifications).
-- **Première connexion :** scanner le QR code avec Google Authenticator, saisir le code, **conserver les 10 codes de récupération**.
+- **Premier compte :** `/inscription` → le compte est actif tout de suite, sans e-mail de confirmation.
+- **Première connexion d'un professionnel :** scanner le QR code avec Google Authenticator, saisir le code, **conserver les 10 codes de récupération**.
 - **SuperAdmin initial (optionnel) :** définir `ADMIN_EMAIL` et `ADMIN_PASSWORD` dans `.env` (voir `.env.example`).
 - **Connexion Google :** créer un client OAuth « Application Web » (origine `http://localhost:4200`), puis
   `GOOGLE_AUTH_ENABLED=true` et `GOOGLE_CLIENT_ID=...` dans `.env`.
@@ -81,7 +80,7 @@ prête mais **désactivée** (WhatsApp : désactivé, non implémenté).
 - **Motif obligatoire** pour suspendre un compte ou une fiche et retirer une photo ; tout est tracé (`admin.audit_logs`, avec IP) et consultable sous « Journal d'audit ».
 - **Finances :** abonnements par formule, revenu récurrent mensuel, encaissements par moyen de paiement, impayés avec relance manuelle, export CSV.
 - **Paramètres :** formules et tarifs, catégories, zones, délai de grâce d'impayé, modèles de messages (variables `{etablissement}`, `{date}`, `{heure}`, `{client}`, `{montant}`, `{facture}`…).
-- **Administrateurs :** un SuperAdmin nomme un compte existant (e-mail confirmé) ; la personne configure la double authentification à sa prochaine connexion.
+- **Administrateurs :** un SuperAdmin nomme un compte existant (e-mail vérifié : la personne utilise « Mot de passe oublié » une fois) ; la personne configure la double authentification à sa prochaine connexion.
 
 ## Durcissement et mise en production (lot 7)
 

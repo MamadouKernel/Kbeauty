@@ -221,19 +221,11 @@ test.describe('A02 Cryptographic failures and A07 Authentication failures', () =
     expect(wrong.ok()).toBeFalsy();
   });
 
-  test('enumeration: unknown and known e-mails get the same answers', async () => {
+  test('enumeration: the forgotten-password form answers the same for unknown and known e-mails', async () => {
     const known = await request.post('/api/v1/auth/forgot-password', { data: { email: clientA.email } });
     const unknown = await request.post('/api/v1/auth/forgot-password', { data: { email: uniqueEmail('inconnu') } });
     expect(known.status()).toBe(unknown.status());
     expect(await known.text()).toBe(await unknown.text());
-
-    const registeredAgain = await request.post('/api/v1/auth/register', {
-      data: { email: clientA.email, password: PASSWORD, firstName: 'Awa', lastName: 'Koné', role: 'Client', acceptTerms: true },
-    });
-    const registeredNew = await request.post('/api/v1/auth/register', {
-      data: { email: uniqueEmail('nouveau'), password: PASSWORD, firstName: 'Awa', lastName: 'Koné', role: 'Client', acceptTerms: true },
-    });
-    expect(registeredAgain.status()).toBe(registeredNew.status());
   });
 
   test('the account locks after repeated wrong passwords, even for the right password', async () => {
