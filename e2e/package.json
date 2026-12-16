@@ -2,9 +2,10 @@
   "name": "keke-beauty-e2e",
   "private": true,
   "version": "0.0.0",
-  "description": "End-to-end tests (Playwright) run against the docker compose stack: web on 4200, API on 8080, Mailpit on 8025.",
+  "description": "End-to-end tests (Playwright) run against the docker compose stack, or without Docker with `npm run local`.",
   "scripts": {
     "test": "playwright test",
+    "local": "node local.mjs",
     "test:desktop": "playwright test --project=desktop",
     "test:mobile": "playwright test --project=mobile",
     "report": "playwright show-report"

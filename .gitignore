@@ -24,4 +24,5 @@ appsettings.Local.json
 
 # End-to-end test output
 e2e/test-results/
+e2e/test-results-api.log
 e2e/playwright-report/

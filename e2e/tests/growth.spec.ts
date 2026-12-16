@@ -213,7 +213,8 @@ test.describe("Beyond V1 (lot 7)", () => {
     await signIn(page, client);
     await page.goto(`/etablissements/${salon.slug}/reserver`);
     await page.getByRole("checkbox", { name: /Coupe longue/ }).check();
-    await pickFirstSlot(page);
+    // Not today: less than two hours before the visit it can no longer be cancelled online.
+    await pickFirstSlot(page, 1);
     await page.getByLabel(/Votre téléphone/).fill("07 00 00 12 34");
     await page.getByLabel(/Utiliser ma récompense fidélité/).check();
     await page.getByLabel(/Code d’une carte cadeau/).fill(code.toLowerCase());

@@ -3,7 +3,20 @@
 Un vrai navigateur (Edge, déjà installé sous Windows) pilote le site comme le ferait un client, un partenaire ou un administrateur,
 contre la pile Docker complète (web, API, PostgreSQL, MinIO, Redis, Mailpit).
 
-## Lancer
+## Lancer sans Docker (Windows)
+
+```bash
+cd e2e
+npm install
+npm run local                                        # tout, environ 15 minutes
+npm run local -- tests/auth.spec.ts --project=desktop # une partie
+```
+
+`local.mjs` crée un PostgreSQL temporaire (il faut PostgreSQL avec PostGIS sur le PC), publie l'API, construit la version de production du
+site, lance les tests puis efface tout. La base et les réglages du PC ne servent jamais. Seul le test du relais de tuiles de carte, propre à
+nginx, est ignoré.
+
+## Lancer avec Docker
 
 ```bash
 # 1. La pile, avec des limites de débit relevées pour la suite (elle crée des dizaines de comptes depuis une seule adresse IP)
@@ -18,8 +31,7 @@ npx playwright test tests/security.spec.ts
 npx playwright show-report                # rapport HTML, avec captures et traces des échecs
 ```
 
-Variables : `E2E_BASE_URL` (défaut `http://localhost:4200`), `E2E_MAILPIT_URL` (défaut `http://localhost:8025`),
-`E2E_BROWSER_CHANNEL` (défaut `msedge` ; `chrome`, ou vide après `npx playwright install chromium`).
+Variables : `E2E_BASE_URL` (défaut `http://localhost:4200`), `E2E_BROWSER_CHANNEL` (défaut `msedge` ; `chrome`, ou vide après `npx playwright install chromium`).
 
 ## Ce que couvre la suite
 

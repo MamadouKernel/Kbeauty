@@ -120,7 +120,8 @@ powershell -ExecutionPolicy Bypass -File scripts\setup-local.ps1   # une fois : 
 - Si l'installation de PostgreSQL échoue avec « le nom de la locale contient des caractères non ASCII » (région Windows « Côte d'Ivoire »),
   créer les données avec `initdb --locale=C --locale-provider=icu --icu-locale=fr`.
 - Les notifications push et l'installation sur un téléphone demandent la version de production du site (Docker ou hébergement).
-- Les tests d'intégration (Testcontainers) et de bout en bout ont toujours besoin de Docker.
+- Les tests de bout en bout se lancent avec `npm run local` dans `e2e/`, sans Docker. Les tests d'intégration (Testcontainers) en ont toujours
+  besoin : GitHub les joue à chaque envoi.
 
 ## Développement local (base et stockage dans Docker, API et web sans conteneur)
 
