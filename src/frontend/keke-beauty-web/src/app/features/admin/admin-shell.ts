@@ -28,6 +28,7 @@ const SECTIONS: readonly Section[] = [
     roles: ['SuperAdmin', 'Admin', 'AdminAccountant'],
   },
   { path: '/admin/litiges', label: 'Litiges', roles: ['SuperAdmin', 'Admin', 'AdminSupport'] },
+  { path: '/admin/avis', label: 'Avis', roles: ['SuperAdmin', 'Admin', 'AdminSupport'] },
   { path: '/admin/parametres', label: 'Paramètres', roles: ['SuperAdmin', 'Admin'] },
   { path: '/admin/journal', label: 'Journal d’audit', roles: ALL_ADMIN },
   { path: '/admin/administrateurs', label: 'Administrateurs', roles: ['SuperAdmin'] },

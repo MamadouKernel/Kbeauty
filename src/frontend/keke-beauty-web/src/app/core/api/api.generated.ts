@@ -8293,6 +8293,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/admin/reviews': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: {
+          q?: string;
+          status?: string;
+          page?: number;
+          pageSize?: number;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['PageOfOfAdminReviewDto'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/admin/reviews/{id}/hide': {
     parameters: {
       query?: never;
@@ -11583,6 +11623,24 @@ export interface components {
       /** @default Photo */
       kind: string;
     };
+    AdminReviewDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      establishmentId: string;
+      establishmentName: string;
+      establishmentSlug: string;
+      /** Format: int32 */
+      rating: number;
+      comment: null | string;
+      authorName: string;
+      /** Format: date-time */
+      createdAt: string;
+      replyText: null | string;
+      status: string;
+      hiddenReason: null | string;
+      photos: components['schemas']['ReviewPhotoDto'][];
+    };
     AdminUserDetail: {
       user: components['schemas']['AdminUserDto'];
       establishments: components['schemas']['UserEstablishmentDto'][];
@@ -12682,6 +12740,15 @@ export interface components {
     };
     PageOfOfAdminEstablishmentDto: {
       items: components['schemas']['AdminEstablishmentDto'][];
+      /** Format: int32 */
+      total: number;
+      /** Format: int32 */
+      page: number;
+      /** Format: int32 */
+      pageSize: number;
+    };
+    PageOfOfAdminReviewDto: {
+      items: components['schemas']['AdminReviewDto'][];
       /** Format: int32 */
       total: number;
       /** Format: int32 */

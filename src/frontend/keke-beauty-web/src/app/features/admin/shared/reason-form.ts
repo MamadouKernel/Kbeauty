@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 const MIN = 3;
-const MAX = 500;
 
 /** Asks for the reason that every sensitive admin action must carry (kept in the audit trail, shown to the person concerned). */
 @Component({
@@ -16,12 +15,21 @@ const MAX = 500;
       border-radius: var(--radius-md);
       background: var(--kb-primary-50);
     }
+    label {
+      display: grid;
+      gap: 0.375rem;
+      font-weight: 600;
+    }
     textarea {
+      width: 100%;
       min-height: 4.5rem;
       padding: 0.5rem 0.75rem;
-      border: 1.5px solid var(--kb-border);
-      border-radius: var(--radius-sm, 0.5rem);
+      border: 1px solid var(--kb-field-border);
+      border-radius: var(--radius-sm);
+      background: var(--kb-card);
+      color: var(--kb-ink);
       font: inherit;
+      font-weight: 400;
       resize: vertical;
     }
     .actions {
@@ -38,13 +46,13 @@ const MAX = 500;
           name="reason"
           [value]="text()"
           (input)="onInput($event)"
-          maxlength="500"
+          [attr.maxlength]="max()"
           required
           aria-describedby="reason-help"
         ></textarea>
       </label>
       <p id="reason-help" class="auth-lead">
-        {{ MIN }} à {{ MAX }} caractères. Ce motif est conservé dans le journal d'audit.
+        {{ MIN }} à {{ max() }} caractères. Ce motif est conservé dans le journal d'audit.
       </p>
       @if (touched() && !valid()) {
         <p class="form-error" role="alert">Indiquez un motif d'au moins {{ MIN }} caractères.</p>
@@ -64,16 +72,16 @@ export class ReasonForm {
   readonly label = input('Motif');
   readonly confirmLabel = input('Confirmer');
   readonly busy = input(false);
+  readonly max = input(500);
   readonly confirmed = output<string>();
   readonly cancelled = output<void>();
 
   protected readonly MIN = MIN;
-  protected readonly MAX = MAX;
   protected readonly text = signal('');
   protected readonly touched = signal(false);
   protected readonly valid = computed(() => {
     const length = this.text().trim().length;
-    return length >= MIN && length <= MAX;
+    return length >= MIN && length <= this.max();
   });
 
   protected onInput(event: Event): void {

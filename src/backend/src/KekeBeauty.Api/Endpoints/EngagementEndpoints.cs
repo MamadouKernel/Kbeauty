@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using KekeBeauty.Api.Http;
+using KekeBeauty.Infrastructure.Admin;
 using KekeBeauty.Infrastructure.Partner;
 using KekeBeauty.Infrastructure.Reviews;
 using KekeBeauty.Infrastructure.Search;
@@ -88,6 +89,9 @@ public static class EngagementEndpoints
 
         // Admin: hide an abusive review (with the reason) or restore it.
         var admin = app.MapGroup("/api/v1/admin/reviews").WithTags("Admin").RequireAuthorization(AdminReviewEndpoints.AdminSupportPolicy);
+        admin.MapGet("/", async (string? q, string? status, int? page, int? pageSize, OpinionService service, CancellationToken ct) =>
+                Results.Ok(await service.ListForAdminAsync(q, status, page, pageSize, ct)))
+            .Produces<PageOf<AdminReviewDto>>();
         admin.MapPost("/{id:guid}/hide", async (Guid id, HideReviewInput input, ClaimsPrincipal user, OpinionService service, CancellationToken ct) =>
                 PartnerEndpoints.NoContentOr(await service.SetHiddenAsync(user.UserId(), id, hidden: true, input.Reason, ct)))
             .Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound);

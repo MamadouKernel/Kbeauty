@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
+using KekeBeauty.Infrastructure.Admin;
 using KekeBeauty.Infrastructure.Persistence;
 using KekeBeauty.Infrastructure.Reviews;
 using KekeBeauty.Infrastructure.Scheduling;
@@ -106,6 +107,16 @@ public sealed class EngagementTests(ApiFixture api)
             var hidden = (await visitor.GetFromJsonAsync<ReviewsPage>($"/api/v1/establishments/{salon.Slug}/reviews"))!;
             hidden.Items.Should().BeEmpty();
             hidden.Summary.Count.Should().Be(0);
+
+            // The moderation list shows what was hidden and why; it is for the support administrators only.
+            var moderation = (await admin.Client.GetFromJsonAsync<PageOf<AdminReviewDto>>("/api/v1/admin/reviews?status=Hidden&pageSize=100"))!;
+            var moderated = moderation.Items.Should().ContainSingle(r => r.Id == review.Id).Subject;
+            moderated.HiddenReason.Should().Be("Propos injurieux");
+            moderated.EstablishmentSlug.Should().Be(salon.Slug);
+            moderated.Comment.Should().NotBeNullOrEmpty();
+            (await admin.Client.GetFromJsonAsync<PageOf<AdminReviewDto>>("/api/v1/admin/reviews?status=Published&pageSize=100"))!.Items.Should().NotContain(r => r.Id == review.Id);
+            (await admin.Client.GetFromJsonAsync<PageOf<AdminReviewDto>>("/api/v1/admin/reviews?q=aucun%25resultat"))!.Total.Should().Be(0);
+            (await salon.Owner.Client.GetAsync("/api/v1/admin/reviews")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
             (await admin.Client.PostAsync($"/api/v1/admin/reviews/{review.Id}/restore", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
             (await visitor.GetFromJsonAsync<ReviewsPage>($"/api/v1/establishments/{salon.Slug}/reviews"))!.Summary.Count.Should().Be(1);
         }

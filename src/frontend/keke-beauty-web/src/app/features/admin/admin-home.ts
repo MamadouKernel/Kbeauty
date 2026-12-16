@@ -223,6 +223,11 @@ export class AdminHome {
         text: 'Arbitrer les réclamations clients et partenaires.',
       },
       {
+        path: '/admin/avis',
+        title: 'Avis',
+        text: 'Masquer un avis abusif ou le rétablir.',
+      },
+      {
         path: '/admin/reversements',
         title: 'Reversements',
         text: 'Suivre les virements aux salons et collaboratrices.',

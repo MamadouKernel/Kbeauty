@@ -262,6 +262,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/admin-disputes').then((m) => m.AdminDisputes),
       },
       {
+        path: 'avis',
+        title: 'Avis — Keke Beauty',
+        canActivate: [roleGuard('Admin', 'SuperAdmin', 'AdminSupport')],
+        loadComponent: () => import('./features/admin/reviews-page').then((m) => m.ReviewsPage),
+      },
+      {
         path: 'reversements',
         title: 'Reversements — Keke Beauty',
         canActivate: [roleGuard('Admin', 'SuperAdmin', 'AdminAccountant')],

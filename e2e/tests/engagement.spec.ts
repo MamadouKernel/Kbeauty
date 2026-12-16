@@ -1,7 +1,7 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 import { Account, Salon, createAccount, createSalon } from '../helpers/api';
 import { sql } from '../helpers/env';
-import { pickFirstSlot, signIn } from '../helpers/ui';
+import { expectNoHorizontalScroll, pickFirstSlot, signIn } from '../helpers/ui';
 
 const PHONE = '07 00 00 12 34';
 
@@ -88,5 +88,29 @@ test.describe('Favorites and reviews', () => {
     await visitor.reload();
     await expect(visitor.getByText('Merci beaucoup, à très bientôt !')).toBeVisible();
     await expect(visitor.getByText("Réponse de l'établissement")).toBeVisible();
+
+    // An administrator hides it with a reason, then puts it back online.
+    const moderator = await (await browser.newContext({ baseURL })).newPage();
+    await signIn(moderator, admin);
+    await moderator.goto('/admin');
+    await moderator.getByRole('navigation', { name: 'Administration' }).getByRole('link', { name: 'Avis' }).click();
+    await moderator.getByLabel('Recherche').fill(salon.name);
+    await moderator.getByRole('button', { name: 'Rechercher' }).click();
+    const review = moderator.getByRole('article');
+    await expect(review).toHaveCount(1);
+    await review.getByRole('button', { name: 'Masquer…' }).click();
+    await review.getByLabel(/Motif du masquage/).fill('Essai de modération');
+    await moderator.setViewportSize({ width: 375, height: 800 });
+    await expectNoHorizontalScroll(moderator);
+    await review.getByRole('button', { name: 'Masquer l’avis' }).click();
+    await expect(review.getByText('Masqué', { exact: true })).toBeVisible();
+    await visitor.reload();
+    await expect(visitor.getByRole('tab', { name: 'Avis', exact: true })).toBeVisible();
+    await expect(visitor.getByText('Accueil chaleureux, coiffure impeccable.')).toHaveCount(0);
+
+    await review.getByRole('button', { name: 'Remettre en ligne' }).click();
+    await expect(review.getByText('En ligne', { exact: true })).toBeVisible();
+    await visitor.reload();
+    await expect(visitor.getByText('Accueil chaleureux, coiffure impeccable.')).toBeVisible();
   });
 });

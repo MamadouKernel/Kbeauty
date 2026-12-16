@@ -47,6 +47,21 @@ public sealed record ReplyInput(string Text);
 
 public sealed record HideReviewInput(string Reason);
 
+/// <summary>A review as the administrators see it: hidden text and reason included, with the establishment it is about.</summary>
+public sealed record AdminReviewDto(
+    Guid Id,
+    Guid EstablishmentId,
+    string EstablishmentName,
+    string EstablishmentSlug,
+    int Rating,
+    string? Comment,
+    string AuthorName,
+    DateTimeOffset CreatedAt,
+    string? ReplyText,
+    string Status,
+    string? HiddenReason,
+    IReadOnlyList<ReviewPhotoDto> Photos);
+
 /// <summary>A review the signed-in client wrote: lets the appointments page know which visits still wait for an opinion.</summary>
 public sealed record MyReviewDto(Guid ReviewId, Guid AppointmentId, Guid EstablishmentId, int Rating);
 
@@ -167,6 +182,36 @@ public sealed class OpinionService(KekeBeautyDbContext db, TimeProvider time, IC
         review.RepliedAt = time.GetUtcNow();
         await db.SaveChangesAsync(ct);
         return Result.Success(ToDto(review, await AuthorsAsync([review.UserId], ct)));
+    }
+
+    /// <summary>Every review for moderation, newest first; the search looks in the establishment's name and in the comment.</summary>
+    public async Task<Admin.PageOf<AdminReviewDto>> ListForAdminAsync(string? search, string? status, int? page, int? pageSize, CancellationToken ct)
+    {
+        var (number, size) = Admin.AdminPaging.Normalize(page, pageSize);
+        var query =
+            from r in db.Reviews.AsNoTracking()
+            join e in db.Establishments.AsNoTracking() on r.EstablishmentId equals e.Id
+            select new { Review = r, e.Name, e.Slug };
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var like = Admin.AdminPaging.Like(search);
+            query = query.Where(x => EF.Functions.ILike(x.Name, like) || EF.Functions.ILike(x.Review.Comment ?? string.Empty, like));
+        }
+
+        if (Enum.TryParse<ReviewStatus>(status, ignoreCase: true, out var wanted))
+        {
+            query = query.Where(x => x.Review.Status == wanted);
+        }
+
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderByDescending(x => x.Review.CreatedAt).ThenBy(x => x.Review.Id).Skip((number - 1) * size).Take(size).ToListAsync(ct);
+        var authors = await AuthorsAsync(rows.Select(x => x.Review.UserId).Distinct().ToList(), ct);
+        var photos = await ReviewPhotoService.ForReviewsAsync(db, _mediaBaseUrl, rows.Select(x => x.Review.Id).ToList(), ct);
+        var items = rows.Select(x => new AdminReviewDto(
+            x.Review.Id, x.Review.EstablishmentId, x.Name, x.Slug, x.Review.Rating, x.Review.Comment,
+            authors.GetValueOrDefault(x.Review.UserId, "Ancien client"), x.Review.CreatedAt, x.Review.ReplyText,
+            x.Review.Status.ToString(), x.Review.HiddenReason, photos.GetValueOrDefault(x.Review.Id) ?? [])).ToList();
+        return new Admin.PageOf<AdminReviewDto>(items, total, number, size);
     }
 
     /// <summary>Hides (or restores) a review: abuse stays out of the public page, the audit log keeps who decided and why.</summary>

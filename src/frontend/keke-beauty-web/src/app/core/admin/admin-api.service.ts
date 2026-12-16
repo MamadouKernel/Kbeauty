@@ -9,6 +9,7 @@ export type AdminUser = Schemas['AdminUserDto'];
 export type AdminUserDetail = Schemas['AdminUserDetail'];
 export type AdminEstablishment = Schemas['AdminEstablishmentDto'];
 export type AdminEstablishmentDetail = Schemas['AdminEstablishmentDetail'];
+export type AdminReview = Schemas['AdminReviewDto'];
 export type AuditEntry = Schemas['AuditEntryDto'];
 export type FinanceSummary = Schemas['FinanceSummary'];
 export type PastDue = Schemas['PastDueDto'];
@@ -119,6 +120,20 @@ export class AdminApiService {
     return firstValueFrom(
       this.http.get<PageOf<AdminUser>>(`${this.base}/users`, { params: query(filter) }),
     );
+  }
+
+  reviews(filter: { q?: string; status?: string; page?: number }): Promise<PageOf<AdminReview>> {
+    return firstValueFrom(
+      this.http.get<PageOf<AdminReview>>(`${this.base}/reviews`, { params: query(filter) }),
+    );
+  }
+
+  hideReview(id: string, reason: string): Promise<void> {
+    return firstValueFrom(this.http.post<void>(`${this.base}/reviews/${id}/hide`, { reason }));
+  }
+
+  restoreReview(id: string): Promise<void> {
+    return firstValueFrom(this.http.post<void>(`${this.base}/reviews/${id}/restore`, {}));
   }
 
   user(id: string): Promise<AdminUserDetail> {
