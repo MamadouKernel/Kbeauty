@@ -42,6 +42,8 @@ public static class IdentityModule
         services.AddSingleton<TokenService>();
         services.AddSingleton<TotpService>();
         services.AddScoped<AuthService>();
+        services.AddSingleton<PasswordResetQueue>();
+        services.AddHostedService(provider => provider.GetRequiredService<PasswordResetQueue>());
         services.AddScoped<AccountService>();
         services.AddScoped<SuperAdminSeeder>();
         services.TryAddSingleton<IEmailSender, LoggingEmailSender>();

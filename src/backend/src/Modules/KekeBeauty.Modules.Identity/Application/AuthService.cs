@@ -86,13 +86,14 @@ public sealed partial class AuthService(
         return Result.Success();
     }
 
-    public async Task<Result> ForgotPasswordAsync(string? emailAddress, CancellationToken ct)
+    /// <summary>Sends the reset link when the account exists. Called by <see cref="PasswordResetQueue"/>, never within a request.</summary>
+    internal async Task SendPasswordResetAsync(string emailAddress, CancellationToken ct)
     {
         var normalized = NormalizeEmail(emailAddress);
         var user = await db.Users.FirstOrDefaultAsync(u => u.Email == normalized, ct);
         if (user is null || user.Status != UserStatus.Active)
         {
-            return Result.Success(); // anti-enumeration
+            return;
         }
 
         var token = IssueEmailToken(user, EmailTokenPurpose.ResetPassword, time.GetUtcNow().AddMinutes(Options.ResetPasswordMinutes));
@@ -103,7 +104,6 @@ public sealed partial class AuthService(
                 "Réinitialisation de votre mot de passe — Keke Beauty",
                 $"Bonjour {user.FirstName},\n\nPour choisir un nouveau mot de passe (lien valable {Options.ResetPasswordMinutes} min, usage unique) :\n{WebUrl("reinitialiser-mot-de-passe", token)}\n\nSi vous n'avez rien demandé, ignorez ce message : votre mot de passe reste inchangé."),
             ct);
-        return Result.Success();
     }
 
     public async Task<Result> ResetPasswordAsync(ResetPasswordRequest request, CancellationToken ct)
@@ -448,7 +448,7 @@ public sealed partial class AuthService(
 
     // ───────── Helpers ─────────
 
-    private static string NormalizeEmail(string? value) => (value ?? string.Empty).Trim().ToLowerInvariant();
+    internal static string NormalizeEmail(string? value) => (value ?? string.Empty).Trim().ToLowerInvariant();
 
     private static string Fallback(string? value) => string.IsNullOrWhiteSpace(value) ? "-" : value.Trim();
 

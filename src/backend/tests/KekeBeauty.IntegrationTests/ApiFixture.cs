@@ -137,10 +137,29 @@ public sealed class CapturingEmailSender : IEmailSender
     /// <summary>When set, the relay "refuses" notification e-mails (<see cref="IEmailSender.TrySendAsync"/> answers false).</summary>
     public bool Refuse { get; set; }
 
-    public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
+    /// <summary>A slow relay: <see cref="SendAsync"/> waits for this task before it accepts the message.</summary>
+    public Task Delay { get; set; } = Task.CompletedTask;
+
+    public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
     {
+        await Delay;
         _messages.Enqueue(message);
-        return Task.CompletedTask;
+    }
+
+    /// <summary>Waits for a message that is sent in the background.</summary>
+    public async Task<EmailMessage> WaitForAsync(string to, string subjectFragment)
+    {
+        for (var attempt = 0; attempt < 200; attempt++)
+        {
+            if (_messages.LastOrDefault(m => m.To == to && m.Subject.Contains(subjectFragment, StringComparison.OrdinalIgnoreCase)) is { } message)
+            {
+                return message;
+            }
+
+            await Task.Delay(50);
+        }
+
+        throw new TimeoutException($"No e-mail '{subjectFragment}' reached {to}.");
     }
 
     Task<bool> IEmailSender.TrySendAsync(EmailMessage message, CancellationToken cancellationToken)

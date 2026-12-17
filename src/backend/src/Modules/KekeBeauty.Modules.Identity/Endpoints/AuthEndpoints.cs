@@ -29,8 +29,11 @@ public static class AuthEndpoints
         group.MapPost("/register", async (RegisterRequest request, AuthService auth, CancellationToken ct) =>
             Respond(await auth.RegisterAsync(request, ct), () => Results.Accepted()));
 
-        group.MapPost("/forgot-password", async (ForgotPasswordRequest request, AuthService auth, CancellationToken ct) =>
-            Respond(await auth.ForgotPasswordAsync(request.Email, ct), () => Results.Accepted()));
+        group.MapPost("/forgot-password", (ForgotPasswordRequest request, PasswordResetQueue resets) =>
+        {
+            resets.Enqueue(request.Email);
+            return Results.Accepted();
+        });
 
         group.MapPost("/reset-password", async (ResetPasswordRequest request, AuthService auth, CancellationToken ct) =>
             Respond(await auth.ResetPasswordAsync(request, ct), Results.NoContent));

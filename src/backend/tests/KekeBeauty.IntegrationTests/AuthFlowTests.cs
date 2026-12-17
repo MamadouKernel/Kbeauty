@@ -23,9 +23,9 @@ public sealed partial class AuthFlowTests(ApiFixture api)
     [GeneratedRegex(@"token=([^\s&]+)")]
     private static partial Regex TokenPattern();
 
-    private string LatestToken(string email, string subjectFragment)
+    private async Task<string> LatestTokenAsync(string email, string subjectFragment)
     {
-        var message = api.Emails.Messages.Last(m => m.To == email && m.Subject.Contains(subjectFragment, StringComparison.OrdinalIgnoreCase));
+        var message = await api.Emails.WaitForAsync(email, subjectFragment);
         return Uri.UnescapeDataString(TokenPattern().Match(message.TextBody).Groups[1].Value);
     }
 
@@ -336,7 +336,7 @@ public sealed partial class AuthFlowTests(ApiFixture api)
 
         (await client.PostAsJsonAsync("/api/v1/auth/forgot-password", new ForgotPasswordRequest(email))).StatusCode.Should().Be(HttpStatusCode.Accepted);
         (await client.PostAsJsonAsync("/api/v1/auth/forgot-password", new ForgotPasswordRequest("nobody@example.com"))).StatusCode.Should().Be(HttpStatusCode.Accepted);
-        var token = LatestToken(email, "Réinitialisation");
+        var token = await LatestTokenAsync(email, "Réinitialisation");
 
         const string newPassword = "Brand-New-Pass-99";
         (await client.PostAsJsonAsync("/api/v1/auth/reset-password", new ResetPasswordRequest(token, newPassword))).StatusCode.Should().Be(HttpStatusCode.NoContent);
@@ -345,6 +345,31 @@ public sealed partial class AuthFlowTests(ApiFixture api)
         (await client.PostAsync("/api/v1/auth/refresh", null)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, Password))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, newPassword))).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Forgotten_password_answers_at_once_even_when_the_mail_relay_is_slow()
+    {
+        using var client = api.CreateClient();
+        var email = NewEmail();
+        await RegisterAsync(client, email);
+
+        // Waiting for the relay only when the account exists would tell a stranger which addresses have one.
+        var relay = new TaskCompletionSource();
+        api.Emails.Delay = relay.Task;
+        try
+        {
+            var response = await client.PostAsJsonAsync("/api/v1/auth/forgot-password", new ForgotPasswordRequest(email)).WaitAsync(TimeSpan.FromSeconds(10));
+            response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+            api.Emails.Messages.Should().NotContain(m => m.To == email);
+        }
+        finally
+        {
+            relay.SetResult();
+            api.Emails.Delay = Task.CompletedTask;
+        }
+
+        (await api.Emails.WaitForAsync(email, "Réinitialisation")).TextBody.Should().Contain("token=");
     }
 
     [Fact]

@@ -21,7 +21,7 @@ Légende : ✅ conforme, preuve à l'appui · 🟡 partiel ou à compléter · �
 | Mot de passe : 10 à 128 caractères, pas de règle de composition excessive | ✅ | `PasswordRules` ; tests unitaires |
 | Refus des mots de passe courants (2.1.7) | 🟡 | Liste de mots et motifs courants avec substitutions (`P@ssw0rd`), testée ; **pas** de vérification contre les mots de passe déjà fuités (service de type « k-anonymat ») : à ajouter |
 | Stockage : fonction de dérivation lente, sel, rehachage | ✅ | PBKDF2-HMAC-SHA512, **210 000 itérations** (test sur le vrai hacheur), mise à niveau automatique à la connexion |
-| Pas d'énumération de comptes (connexion, inscription, mot de passe oublié) | ✅ | 4 sondes : même statut et même message |
+| Pas d'énumération de comptes (connexion, inscription, mot de passe oublié) | ✅ | 4 sondes : même statut et même message ; « mot de passe oublié » répond avant de chercher le compte, donc dans le même temps |
 | Second facteur résistant à la force brute | ✅ | TOTP obligatoire pour partenaires et admins ; **verrouillage par compte** après 5 mauvais codes, doublé à chaque récidive (15 min à 24 h), tests unitaires et d'intégration ; rejeu d'un code refusé |
 | Codes de récupération à usage unique, hachés | ✅ | `AuthFlowTests` |
 | Réinitialisation : jeton à usage unique, lien non empoisonné par l'en-tête `Host` | ✅ | sonde dédiée, test d'intégration |

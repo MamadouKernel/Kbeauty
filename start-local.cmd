@@ -23,6 +23,6 @@ echo.
 echo Les deux fenetres se lancent. Au bout d'une minute environ :
 echo   Site   http://localhost:4200
 echo   API    http://localhost:8080/scalar
-echo Les e-mails s'affichent dans la fenetre de l'API (rien n'est envoye).
+echo E-mails : envoyes pour de vrai si un compte SMTP est configure, sinon affiches dans la fenetre de l'API.
 echo Pour arreter : fermez les deux fenetres. Les donnees sont conservees.
 endlocal
