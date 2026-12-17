@@ -8469,6 +8469,43 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/admin/dashboard/trends': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: {
+          period?: string;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AdminTrendsDto'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/admin/users': {
     parameters: {
       query?: never;
@@ -11641,6 +11678,11 @@ export interface components {
       hiddenReason: null | string;
       photos: components['schemas']['ReviewPhotoDto'][];
     };
+    AdminTrendsDto: {
+      period: string;
+      currencyCode: string;
+      points: components['schemas']['TrendPoint'][];
+    };
     AdminUserDetail: {
       user: components['schemas']['AdminUserDto'];
       establishments: components['schemas']['UserEstablishmentDto'][];
@@ -13780,6 +13822,18 @@ export interface components {
       amount: number;
       status: string;
       paymentUrl: null | string;
+    };
+    TrendPoint: {
+      /** Format: date */
+      start: string;
+      /** Format: int32 */
+      bookings: number;
+      /** Format: double */
+      completedVolume: number;
+      /** Format: int32 */
+      newUsers: number;
+      /** Format: double */
+      subscriptionRevenue: number;
     };
     UpdateAdminRoleInput: {
       role: null | string;

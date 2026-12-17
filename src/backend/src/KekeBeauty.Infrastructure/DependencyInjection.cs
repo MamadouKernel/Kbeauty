@@ -191,6 +191,7 @@ public static class DependencyInjection
         services.AddScoped<AdminUserService>();
         services.AddScoped<AdminModerationService>();
         services.AddScoped<AdminFinanceService>();
+        services.AddScoped<AdminTrendsService>();
         services.AddScoped<AdminSettingsService>();
         services.AddScoped<NotificationTemplateService>();
         services.AddScoped<EntitlementService>();

@@ -3,12 +3,13 @@ import { RouterLink } from '@angular/router';
 import { AdminApiService } from '../../core/admin/admin-api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { formatMoney } from '../../core/format/format';
+import { AdminTrendsSection } from './trends/trends-section';
 
 /** Landing page of the back-office: analytical KPI dashboard (#32) and one card per section. */
 @Component({
   selector: 'app-admin-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [AdminTrendsSection, RouterLink],
   styles: `
     .page {
       display: grid;
@@ -174,6 +175,8 @@ import { formatMoney } from '../../core/format/format';
           </article>
         </section>
       }
+
+      <app-admin-trends />
 
       <div class="cards">
         @for (c of cards(); track c.path) {

@@ -3,7 +3,7 @@
 Situation au 18 octobre 2026, par exigence du cahier des charges (`PRD_Keke_Beauty.md`).
 Légende : ✅ implémenté et testé · 🟡 implémenté, avec une réserve (ce qui n'a pas pu être vérifié est dit) · ⏸ implémenté mais **désactivé** volontairement · ❌ non implémenté.
 
-Tests (16 décembre 2026) : 327 unitaires + 261 d'intégration (PostgreSQL et Redis réels) + 234 Vitest + **environ 160 tests de bout en bout** dans un vrai navigateur (ordinateur et téléphone), dont 30 attaques rejouées (`docs/PENTEST.md`).
+Tests (16 décembre 2026) : 327 unitaires + 262 d'intégration (PostgreSQL et Redis réels) + 243 Vitest + **environ 160 tests de bout en bout** dans un vrai navigateur (ordinateur et téléphone), dont 30 attaques rejouées (`docs/PENTEST.md`).
 
 ## Écarts assumés par rapport au cahier des charges
 
@@ -89,6 +89,7 @@ Tests (16 décembre 2026) : 327 unitaires + 261 d'intégration (PostgreSQL et Re
 
 | Exigence | État | Remarque |
 |---|---|---|
+| Courbes d'évolution | ✅ | Sur `/admin` (`GET /api/v1/admin/dashboard/trends`) : réservations reçues, volume des rendez-vous honorés, nouveaux comptes et abonnements encaissés, sur 30 jours ou 12 mois ; lecture au doigt, à la souris ou au clavier, et tableau des chiffres |
 | ADM-01 à 04, 06, 07 | ✅ | Tableau de bord analytique global (`/admin`, `GET /api/v1/admin/dashboard`) : salons par statut et file KYC, rendez-vous par statut et volume d'affaires honoré, MRR et abonnements par formule, litiges ouverts, communauté et note moyenne des avis |
 | ADM-05 Paramétrage | ✅ | Plans (avec plafond de prestations, avantages personnalisés et suppression des formules sans abonné), catégories, zones, messages, **textes légaux (éditeur + historique des versions)**, délai de grâce, inactivité, conservation des pièces, rappels, canaux |
 | Canaux (SMS, WhatsApp, push, e-mail) | ✅ | État de chaque canal, solde LeTexto, SMS de test, demande d'expéditeur |

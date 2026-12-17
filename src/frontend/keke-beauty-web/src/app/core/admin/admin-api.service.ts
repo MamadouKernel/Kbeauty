@@ -9,6 +9,8 @@ export type AdminUser = Schemas['AdminUserDto'];
 export type AdminUserDetail = Schemas['AdminUserDetail'];
 export type AdminEstablishment = Schemas['AdminEstablishmentDto'];
 export type AdminEstablishmentDetail = Schemas['AdminEstablishmentDetail'];
+export type AdminTrends = Schemas['AdminTrendsDto'];
+export type TrendPoint = Schemas['TrendPoint'];
 export type AdminReview = Schemas['AdminReviewDto'];
 export type AuditEntry = Schemas['AuditEntryDto'];
 export type FinanceSummary = Schemas['FinanceSummary'];
@@ -203,6 +205,12 @@ export class AdminApiService {
 
   dashboard(): Promise<AdminDashboard> {
     return firstValueFrom(this.http.get<AdminDashboard>(`${this.base}/dashboard`));
+  }
+
+  trends(period: 'days' | 'months'): Promise<AdminTrends> {
+    return firstValueFrom(
+      this.http.get<AdminTrends>(`${this.base}/dashboard/trends`, { params: query({ period }) }),
+    );
   }
 
   financeSummary(from?: string, to?: string): Promise<FinanceSummary> {

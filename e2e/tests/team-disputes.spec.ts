@@ -1,7 +1,7 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 import { Account, Salon, createAccount, createSalon } from '../helpers/api';
 import { sql } from '../helpers/env';
-import { pickFirstSlot, signIn } from '../helpers/ui';
+import { expectNoHorizontalScroll, pickFirstSlot, signIn } from '../helpers/ui';
 
 let request: APIRequestContext;
 let admin: Account;
@@ -175,6 +175,20 @@ test.describe('Finances & formulas (lot 5)', () => {
     await expect(adminPage.getByRole('heading', { name: 'Rendez-vous et activité' })).toBeVisible();
     await expect(adminPage.getByRole('heading', { name: 'Abonnements & Finances' })).toBeVisible();
     await expect(adminPage.getByRole('heading', { name: 'Communauté et qualité' })).toBeVisible();
+
+    // The curves: twelve months, then thirty days; the arrow keys read the values, and a table gives them all.
+    const accounts = adminPage.getByRole('slider', { name: /Nouveaux comptes/ });
+    await accounts.focus();
+    await expect(accounts).toHaveAttribute('aria-valuemax', '11');
+    await expect(accounts).toHaveAttribute('aria-valuetext', /en cours/);
+    await adminPage.keyboard.press('ArrowLeft');
+    await expect(accounts).toHaveAttribute('aria-valuenow', '10');
+    await adminPage.getByRole('button', { name: '30 jours' }).click();
+    await expect(accounts).toHaveAttribute('aria-valuemax', '29');
+    await adminPage.getByText('Voir les chiffres').click();
+    await expect(adminPage.getByRole('table', { name: /Évolution/ }).getByRole('row')).toHaveCount(31);
+    await adminPage.setViewportSize({ width: 360, height: 800 });
+    await expectNoHorizontalScroll(adminPage);
     await adminPage.close();
   });
 });

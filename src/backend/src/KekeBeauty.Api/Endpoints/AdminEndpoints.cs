@@ -40,10 +40,17 @@ public static class AdminEndpoints
     private static IResult Created(Result<Guid> result) =>
         result.IsSuccess ? Results.Created((string?)null, new CreatedId(result.Value)) : ProblemResults.From(result.Error);
 
-    private static void MapDashboard(RouteGroupBuilder group) =>
+    private static void MapDashboard(RouteGroupBuilder group)
+    {
         group.MapGet("/dashboard", async (AdminFinanceService service, CancellationToken ct) =>
                 Results.Ok(await service.DashboardAsync(ct)))
             .Produces<AdminDashboardDto>();
+
+        // period: "days" (the last 30) or "months" (the last 12, by default).
+        group.MapGet("/dashboard/trends", async ([FromQuery] string? period, AdminTrendsService service, CancellationToken ct) =>
+                Results.Ok(await service.GetAsync(period, ct)))
+            .Produces<AdminTrendsDto>();
+    }
 
     private static void MapUsers(RouteGroupBuilder group)
     {
