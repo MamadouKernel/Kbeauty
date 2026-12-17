@@ -12,8 +12,8 @@ using Microsoft.Extensions.Options;
 namespace KekeBeauty.Infrastructure.Scheduling;
 
 /// <summary>
-/// Delivers one message to one user on every channel that applies: the in-app notification centre (always), then Web Push,
-/// e-mail (SMTP, MailKit), WhatsApp and SMS. A channel is used only when the admins switched it on and the person did not opt out;
+/// Delivers one message to one user on every channel that applies: the in-app notification centre (always, at once), then, in the
+/// background (<see cref="NotificationQueue"/>), Web Push, e-mail (SMTP, MailKit), WhatsApp and SMS. A channel is used only when the admins switched it on and the person did not opt out;
 /// WhatsApp falls back to SMS when it fails. External deliveries are attempted up to three times (PRD NOT-01, NOT-04).
 /// </summary>
 public sealed class NotificationService(
@@ -28,6 +28,7 @@ public sealed class NotificationService(
     AppSettingsService settings,
     IOptions<WhatsAppOptions> whatsAppOptions,
     TimeProvider time,
+    NotificationQueue queue,
     ILogger<NotificationService> logger)
 {
     public const int MaxSmsAttempts = 3;
@@ -78,6 +79,13 @@ public sealed class NotificationService(
             logger.LogWarning(ex, "Live notification push failed for {TemplateCode}", templateCode);
         }
 
+        queue.Enqueue(new OutgoingNotification(userId, templateCode, title, body, phone, variables, isReminder, now));
+    }
+
+    /// <summary>The channels outside the application. Called by <see cref="NotificationQueue"/>, never within a request.</summary>
+    internal async Task DeliverAsync(OutgoingNotification notification, CancellationToken ct)
+    {
+        var (userId, templateCode, title, body, phone, variables, isReminder, now) = notification;
         var channels = await settings.GetAsync(ct);
         var preferences = await db.NotificationPreferences.AsNoTracking().FirstOrDefaultAsync(p => p.UserId == userId, ct)
             ?? new NotificationPreference { UserId = userId };

@@ -28,6 +28,7 @@ public sealed class EmailChannelTests(ApiFixture api)
         await using var scope = api.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<NotificationService>()
             .NotifyAsync(userId, template, title, $"Corps {template} {Guid.NewGuid():N}", null, CancellationToken.None, isReminder: isReminder);
+        await api.MessagesLeftAsync();
     }
 
     private async Task<List<Notification>> RowsAsync(Guid userId)

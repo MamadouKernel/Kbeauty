@@ -43,6 +43,7 @@ public sealed class MessagingChannelTests(ApiFixture api)
         await using var scope = api.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<NotificationService>()
             .NotifyAsync(userId, template, "Titre", $"Corps {Guid.NewGuid():N}", phone, CancellationToken.None, AppointmentVariables, isReminder);
+        await api.MessagesLeftAsync();
     }
 
     private async Task<List<Notification>> RowsAsync(Guid userId, NotificationChannel channel)
@@ -301,6 +302,7 @@ public sealed class MessagingChannelTests(ApiFixture api)
 
             await reminders.RunOnceAsync(CancellationToken.None);
             await reminders.RunOnceAsync(CancellationToken.None);
+            await api.MessagesLeftAsync();
 
             await using var check = api.Services.CreateAsyncScope();
             var checkDb = check.ServiceProvider.GetRequiredService<KekeBeautyDbContext>();

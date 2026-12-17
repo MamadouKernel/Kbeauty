@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using KekeBeauty.Infrastructure.Backups;
 using KekeBeauty.Infrastructure.Billing;
+using KekeBeauty.Infrastructure.Scheduling;
 using KekeBeauty.Modules.Identity.Application;
 using KekeBeauty.SharedKernel;
 using Microsoft.AspNetCore.Hosting;
@@ -57,6 +58,25 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
     public CapturingSmsSender Sms => Services.GetRequiredService<CapturingSmsSender>();
 
     public CapturingEmailSender Emails => Services.GetRequiredService<CapturingEmailSender>();
+
+    /// <summary>Waits until every message sent in the background has left. Moves the clock, so that retries do not wait.</summary>
+    public async Task MessagesLeftAsync()
+    {
+        var queue = Services.GetRequiredService<NotificationQueue>();
+        for (var attempt = 0; queue.Pending > 0; attempt++)
+        {
+            if (attempt > 3000)
+            {
+                throw new TimeoutException($"{queue.Pending} messages are still waiting.");
+            }
+
+            await Task.Delay(10);
+            if (attempt > 20)
+            {
+                Clock.Advance(TimeSpan.FromMilliseconds(50));
+            }
+        }
+    }
 
     private static FakeTimeProvider? MainClock;
 
@@ -137,7 +157,7 @@ public sealed class CapturingEmailSender : IEmailSender
     /// <summary>When set, the relay "refuses" notification e-mails (<see cref="IEmailSender.TrySendAsync"/> answers false).</summary>
     public bool Refuse { get; set; }
 
-    /// <summary>A slow relay: <see cref="SendAsync"/> waits for this task before it accepts the message.</summary>
+    /// <summary>A slow relay: sending waits for this task before the message is accepted.</summary>
     public Task Delay { get; set; } = Task.CompletedTask;
 
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
@@ -162,15 +182,16 @@ public sealed class CapturingEmailSender : IEmailSender
         throw new TimeoutException($"No e-mail '{subjectFragment}' reached {to}.");
     }
 
-    Task<bool> IEmailSender.TrySendAsync(EmailMessage message, CancellationToken cancellationToken)
+    async Task<bool> IEmailSender.TrySendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
+        await Delay;
         if (Refuse)
         {
-            return Task.FromResult(false);
+            return false;
         }
 
         _messages.Enqueue(message);
-        return Task.FromResult(true);
+        return true;
     }
 }
 

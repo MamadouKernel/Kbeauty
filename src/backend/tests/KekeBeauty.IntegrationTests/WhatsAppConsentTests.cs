@@ -57,6 +57,7 @@ public sealed class WhatsAppConsentTests(ApiFixture api)
         await using var scope = api.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<NotificationService>()
             .NotifyAsync(userId, code, "Titre", "Corps", phone, CancellationToken.None, variables ?? Variables);
+        await api.MessagesLeftAsync();
     }
 
     private static Task<HttpResponseMessage> PutAsync(HttpClient client, string purpose, bool granted, string? version = null) =>

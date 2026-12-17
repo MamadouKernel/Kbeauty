@@ -117,6 +117,8 @@ public static class DependencyInjection
         services.AddHttpClient<KekeBeauty.Infrastructure.Notifications.WebPushSender>(client => client.Timeout = TimeSpan.FromSeconds(15));
         services.TryAddTransient<IPushSender>(provider => provider.GetRequiredService<KekeBeauty.Infrastructure.Notifications.WebPushSender>());
         services.AddScoped<NotificationService>();
+        services.AddSingleton<NotificationQueue>();
+        services.AddHostedService(provider => provider.GetRequiredService<NotificationQueue>());
         services.AddScoped<KekeBeauty.Infrastructure.Notifications.ChannelService>();
         services.AddSingleton<ReminderMaintenance>();
         services.AddHostedService(provider => provider.GetRequiredService<ReminderMaintenance>());

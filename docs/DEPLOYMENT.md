@@ -348,6 +348,7 @@ En production sur le VPS, les secrets peuvent aussi être des fichiers `Zavu__Ap
 - le serveur de messagerie de votre hébergeur.
 
 **Réglages côté application**
+- Les messages partent **en arrière-plan** (`NotificationQueue`, `PasswordResetQueue`) : la réservation répond sans attendre le relais. La file est en mémoire : un arrêt normal la vide dans le délai d’arrêt du serveur, un plantage perd les messages en attente (la notification dans l’application, elle, est déjà enregistrée).
 - Chaque personne choisit dans « Mes notifications » (case **E-mail**) ; les rappels ont leur propre case. Les e-mails de compte partent toujours.
 - Le back-office (Paramètres › Général › Canaux de notification) a un interrupteur **E-mail** (activé par défaut).
 - Un e-mail n'est envoyé qu'à une adresse **confirmée**, d'un compte **actif**. Les messages de facturation des partenaires gardent leur envoi propre (pas de doublon).

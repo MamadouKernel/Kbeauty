@@ -98,6 +98,7 @@ public sealed class BookingTests(ApiFixture api)
 
             (await MineAsync(client, booked.Id)).Status.Should().Be("Confirmed");
             (await HasNotificationAsync(client.UserId, "appointment.confirmed")).Should().BeTrue();
+            await api.MessagesLeftAsync();
             api.Sms.Messages.Should().Contain(m => m.Phone == "0700001234" && m.Message.Contains("confirmé", StringComparison.Ordinal));
 
             await using var scope = api.Services.CreateAsyncScope();
@@ -109,6 +110,33 @@ public sealed class BookingTests(ApiFixture api)
         }
         finally
         {
+            await TestCleanup.DeleteEstablishmentsAsync(api, salon.Owner.UserId);
+            salon.Owner.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task A_booking_is_answered_at_once_even_when_the_mail_relay_is_slow()
+    {
+        using var admin = await TestAccounts.AdminAsync(api);
+        var salon = await TestSalons.PublishAsync(api, admin);
+        using var client = await TestAccounts.ClientAsync(api);
+        var relay = new TaskCompletionSource();
+        try
+        {
+            api.Emails.Delay = relay.Task;
+            var booked = await BookedAsync(client, salon, TestSalons.NextOpenDay(api)).WaitAsync(TimeSpan.FromSeconds(10));
+            booked.Status.Should().Be("Pending");
+            (await HasNotificationAsync(salon.Owner.UserId, "appointment.requested.partner")).Should().BeTrue("the in-app notification does not wait");
+
+            relay.SetResult();
+            await api.Emails.WaitForAsync(client.Email, "demande");
+            await api.Emails.WaitForAsync(salon.Owner.Email, "demande");
+        }
+        finally
+        {
+            relay.TrySetResult();
+            api.Emails.Delay = Task.CompletedTask;
             await TestCleanup.DeleteEstablishmentsAsync(api, salon.Owner.UserId);
             salon.Owner.Dispose();
         }
@@ -491,6 +519,7 @@ public sealed class BookingTests(ApiFixture api)
             var rejected = await MineAsync(client, request.Id);
             rejected.Status.Should().Be("Rejected");
             rejected.RejectionReason.Should().Be("Fermé ce jour-là");
+            await api.MessagesLeftAsync();
             api.Sms.Messages.Should().Contain(m => m.Message.Contains("Fermé ce jour-là", StringComparison.Ordinal));
             (await PartnerActAsync(salon, request.Id, "confirm")).StatusCode.Should().Be(HttpStatusCode.Conflict); // final
 
