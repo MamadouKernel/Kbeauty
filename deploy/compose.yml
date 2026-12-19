@@ -1,0 +1,163 @@
+name: keke-beauty-prod
+
+# Production, on a single server: Caddy (HTTPS) -> web (nginx) -> api -> PostgreSQL. Started by deploy/install.sh, settings in deploy/.env.
+# Photos and identity documents live in the `files` volume (Storage:Provider=Disk): one server needs neither MinIO nor Redis.
+# Only Caddy publishes ports.
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" }
+
+services:
+  caddy:
+    <<: *service
+    image: caddy:2.11.9-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    networks:
+      edge:
+        ipv4_address: 172.30.80.10
+    depends_on:
+      web: { condition: service_healthy }
+
+  web:
+    <<: *service
+    build: ../src/frontend/keke-beauty-web
+    environment:
+      # Caddy only: nginx takes the visitor's address from it, so that each visitor keeps their own rate limit.
+      TRUSTED_PROXIES: 172.30.80.10
+      YANGO_URL_TEMPLATE: ${YANGO_URL_TEMPLATE:-}
+      MAP_TILES_URL: ${MAP_TILES_URL:-}
+      MAP_TILES_ATTRIBUTION: ${MAP_TILES_ATTRIBUTION:-}
+      GOOGLE_AUTH_ENABLED: ${GOOGLE_AUTH_ENABLED:-false}
+    networks: [edge, app]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  api:
+    <<: *service
+    build: ../src/backend
+    # Leaves time to send the e-mails still waiting in memory.
+    stop_grace_period: 40s
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${APP_ENVIRONMENT:-Production}
+      ASPNETCORE_URLS: http://+:8080
+      AllowedHosts: ${DOMAIN:?}
+      Cors__Origins__0: https://${DOMAIN:?}
+      Proxy__TrustForwardedHeaders: "true"
+      ConnectionStrings__Default: Host=postgres;Database=kekebeauty;Username=keke;Password=${POSTGRES_PASSWORD:?}
+      Database__MigrateOnStartup: "true"
+      Database__SeedOnStartup: "true"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?}
+      DataProtection__KeyEncryptionKey: ${DATA_PROTECTION_KEK:?}
+      Storage__Provider: Disk
+      Storage__Path: /files
+      Admin__Email: ${ADMIN_EMAIL:-}
+      Admin__Password: ${ADMIN_PASSWORD:-}
+      Auth__WebBaseUrl: https://${DOMAIN:?}
+      Auth__Google__Enabled: ${GOOGLE_AUTH_ENABLED:-false}
+      Auth__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Auth__WhatsApp__Enabled: ${WHATSAPP_LOGIN_ENABLED:-false}
+      Payments__Provider: ${PAYMENTS_PROVIDER:-Winipay}
+      Payments__Winipay__ApplyKey: ${WINIPAY_APPLY_KEY:-}
+      Payments__Winipay__Token: ${WINIPAY_TOKEN:-}
+      Payments__Winipay__Env: ${WINIPAY_ENV:-prod}
+      Payments__WebBaseUrl: https://${DOMAIN:?}
+      Payments__ApiBaseUrl: https://${DOMAIN:?}
+      Email__Smtp__Host: ${SMTP_HOST:?}
+      Email__Smtp__Port: ${SMTP_PORT:-587}
+      Email__Smtp__Security: ${SMTP_SECURITY:-StartTls}
+      Email__Smtp__User: ${SMTP_USER:-}
+      Email__Smtp__Password: ${SMTP_PASSWORD:-}
+      Email__Smtp__FromAddress: ${SMTP_FROM:?}
+      Email__Smtp__FromName: ${SMTP_FROM_NAME:-Keke Beauty}
+      WhatsApp__Provider: ${WHATSAPP_PROVIDER:-Log}
+      Zavu__ApiKey: ${ZAVU_API_KEY:-}
+      Zavu__SenderId: ${ZAVU_SENDER_ID:-}
+      Zavu__WebhookSecret: ${ZAVU_WEBHOOK_SECRET:-}
+      Push__Subject: mailto:${CONTACT_EMAIL:?}
+      Geo__UserAgent: KekeBeauty/1.0 (${CONTACT_EMAIL:?})
+      # A copy on this server for the back-office (Sauvegardes). The real backup, off the server, is deploy/backup.sh.
+      Backups__ScheduledEnabled: "true"
+      Backups__RetentionDays: "7"
+    volumes:
+      - files:/files
+    networks: [app]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      # The aspnet image has no curl/wget; probe liveness through bash's /dev/tcp.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 &&
+          printf 'GET /health/live HTTP/1.0\r\n\r\n' >&3 &&
+          head -n1 <&3 | grep -q 200
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  postgres:
+    <<: *service
+    # Never move to another Debian or PostgreSQL major version on the same volume: back up, then restore into a new one.
+    image: postgis/postgis:16-3.6
+    environment:
+      POSTGRES_DB: kekebeauty
+      POSTGRES_USER: keke
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    networks: [app]
+    healthcheck:
+      # Over TCP: during the very first start a temporary server answers on the local socket only, then restarts.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U keke -d kekebeauty"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Encrypted backups (restic), run on demand by backup.sh and restore.sh.
+  restic:
+    image: restic/restic:0.20.0
+    profiles: ["tools"]
+    # Fixed: restic groups snapshots by host name, and a random one per run would mean that nothing is ever purged.
+    hostname: keke-beauty
+    environment:
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:?}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:?}
+      AWS_ACCESS_KEY_ID: ${BACKUP_ACCESS_KEY:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_SECRET_KEY:-}
+    volumes:
+      - files:/files
+      - ./backup:/backup
+      - restic:/root/.cache/restic
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.80.0/24
+  app:
+
+volumes:
+  postgres:
+  files:
+  caddy:
+  restic:

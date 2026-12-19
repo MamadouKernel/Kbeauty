@@ -10,7 +10,7 @@ Ce document décrit comment mettre l'application en production. La liste de cont
 | `web` | Angular (fichiers statiques) + nginx **sans privilèges** (utilisateur `nginx`, port **8080** dans le conteneur) : sert l'application, proxifie `/api`, `/hubs` (WebSocket) et `/health` vers l'API, pose les en-têtes de sécurité (CSP, HSTS derrière TLS) | `src/frontend/keke-beauty-web/Dockerfile` (`nginxinc/nginx-unprivileged:1.30-alpine`) |
 | `api` | ASP.NET Core 10 (monolithe modulaire), SignalR, tâches de fond (rendez-vous, facturation) | `src/backend/Dockerfile` |
 | `postgres` | PostgreSQL 16 + PostGIS (un schéma par module) | `postgis/postgis:16-3.6` ou service managé avec PostGIS |
-| `minio` | Stockage objet S3 (`public-media`, `private-kyc`) | `cgr.dev/chainguard/minio` (développement) ; en production, un service S3 géré ou un MinIO maintenu et épinglé |
+| `minio` (développement) | Stockage objet S3 (`public-media`, `private-kyc`) ; l'installation fournie (§3) utilise un volume du serveur à la place | `cgr.dev/chainguard/minio` (développement) ; en production, un service S3 géré ou un MinIO maintenu et épinglé |
 
 **Mise à jour des images de développement (20/10/2026).** PostGIS est passé de `16-3.4` (Debian 11, fin de support) à `16-3.6` (Debian 13), MinIO de l'archive Bitnami à l'image Chainguard, Redis de 7 à 8 et nginx de 1.27 à 1.30 sans privilèges. Si vous aviez une pile locale avant ce changement : (1) **PostgreSQL** : changer de Debian modifie les règles de tri du texte et peut corrompre des index, donc ne réutilisez **jamais** l'ancien volume : `sh scripts/backup-postgres.sh`, démarrez le nouveau service (volume `pgdata_d13`), recréez la base et restaurez (`pg_restore --no-owner`), vérifiez avec `scripts/verify-restore.sh`, puis supprimez `keke-beauty_pgdata` ; (2) **MinIO** : l'image tourne sous l'utilisateur 65532, donnez-lui les données une fois (`docker run --rm --user root -v keke-beauty_miniodata:/data nginx:stable-alpine chown -R 65532:65532 /data`) ; (3) rescannez les images à chaque mise à jour (Trivy, voir §6).
 
@@ -60,25 +60,42 @@ Variables du conteneur `web` :
 - `YANGO_URL_TEMPLATE` : vide = lien officiel Yango (`yango.go.link/route`, qui ouvre l'application Yango sur un téléphone où elle est installée, avec la destination renseignée, sinon la page web de commande Yango) ; `off` = bouton masqué ; ou un gabarit personnalisé avec `{lat}` et `{lng}`. Demandez un identifiant partenaire à integration-support@yango.com puis remplacez `ref=kekebeauty` si besoin.
 - `MAP_TILES_URL` et `MAP_TILES_ATTRIBUTION` : fournisseur de tuiles de carte. Vide = tuiles OpenStreetMap servies **par votre propre site** (`/tiles/`, relais nginx avec cache de 30 jours) : aucun CDN, le navigateur ne contacte jamais un serveur de tuiles tiers. Gratuit et sans garantie de service ; sa politique d'usage interdit un fort trafic (le cache réduit les appels, mais prévoyez un fournisseur dédié à l'ouverture au public). En production, utilisez un fournisseur avec engagement de service (MapTiler, Stadia Maps, Jawg…) : gabarit `https://…/{z}/{x}/{y}…`, par exemple `https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=VOTRE_CLE` ; restreignez la clé à votre domaine (elle est visible dans le navigateur). L'hôte des tuiles est ajouté automatiquement à la politique CSP (`img-src`).
 
-## 3. Mise en route
+## 3. Installation sur un serveur
+
+Tout est dans le dossier `deploy/` : Caddy (HTTPS automatique), le site, l'API et PostgreSQL sur **un seul serveur**. Les photos et les pièces d'identité sont dans un volume du serveur (`Storage__Provider=Disk`) : ni MinIO ni Redis. Seuls les ports 80 et 443 sont ouverts au public.
+
+**Il faut :** un serveur Ubuntu ou Debian (4 cœurs et 8 Go conseillés), [Docker](https://docs.docker.com/engine/install/), un nom de domaine, le relais e-mail, les clés WiniPayer PROD et un espace de stockage compatible S3 **chez un autre hébergeur** pour les sauvegardes.
+
+1. **DNS** : deux enregistrements `A`, pour `votre-domaine.ci` et `www.votre-domaine.ci`, vers l'adresse IPv4 du serveur. N'ajoutez **pas** d'enregistrement `AAAA` (IPv6) : ces visiteurs seraient tous vus avec la même adresse et partageraient la même limite de débit.
+2. **Pare-feu** : n'ouvrez que SSH, 80 et 443 (TCP), et 443 en UDP.
+3. **Installer** :
 
 ```bash
-# 1. Construire les images (ou laisser la CI le faire)
-docker compose build
-
-# 2. Premier démarrage : migrations + référentiels + premier SuperAdmin
-Database__MigrateOnStartup=true Database__SeedOnStartup=true docker compose up -d
-
-# 3. Vérifier
-curl -f https://keke-beauty.ci/health/ready
+sudo git clone -b v1.0.1 https://github.com/MamadouKernel/Kbeauty.git /opt/keke-beauty
+cd /opt/keke-beauty
+sudo sh deploy/install.sh      # crée deploy/.env, tire les secrets au hasard et liste ce qui reste à remplir
+sudo nano deploy/.env
+sudo sh deploy/install.sh      # construit, démarre, vérifie le HTTPS et programme les sauvegardes
+sudo sh deploy/backup.sh       # première sauvegarde
 ```
 
-`docker-compose.yml` est un exemple pour le développement (mots de passe par défaut, MinIO exposé) : en production,
-reprenez ses services avec vos secrets, sans publier les ports de PostgreSQL, de MinIO ni de l'API.
+4. **Copiez `deploy/.env` dans un coffre de mots de passe**, hors du serveur. Sans `RESTIC_PASSWORD`, les sauvegardes sont illisibles ; sans `DATA_PROTECTION_KEK`, chacun doit refaire son second facteur.
+5. Connectez-vous avec `ADMIN_EMAIL`, configurez Google Authenticator, puis videz `ADMIN_EMAIL` et `ADMIN_PASSWORD` dans `deploy/.env` et relancez `install.sh`.
+6. Branchez une surveillance externe sur `https://votre-domaine.ci/health/ready`.
+
+**Mettre à jour** : `sudo git pull && sudo sh deploy/install.sh` (une sauvegarde est faite avant). **Journaux** : `cd deploy && sudo docker compose logs -f api`.
+
+**Montrer le site avant l'ouverture** : avec `APP_ENVIRONMENT=Staging`, l'API accepte `WINIPAY_ENV=test` (ou `PAYMENTS_PROVIDER=Fake`, paiements simulés). En `Production`, elle refuse de démarrer sans les clés PROD. Repassez en `Production` sur une base neuve avant d'ouvrir.
+
+La CI rejoue cette installation à chaque version (`deploy/test.sh`) : HTTPS, sauvegarde, restauration, réinstallation. Le `docker-compose.yml` de la racine ne sert qu'au développement.
 
 ## 4. Données et sauvegardes
 
-- **PostgreSQL** : sauvegarde quotidienne **et** archivage WAL pour la restauration à un instant donné (PITR) ; testez une restauration avant l'ouverture. L'application sait aussi faire des sauvegardes complètes (`pg_dump`) depuis le back-office du SuperAdmin : voir §10.
+- **Installation fournie (§3)** : chaque nuit à 2 h 15 (heure du serveur), `deploy/backup.sh` envoie hors du serveur une sauvegarde **chiffrée** (restic) de la base, des photos et des pièces d'identité. Sont gardés 14 jours, 8 semaines et 6 mois. Chaque dimanche, `deploy/restore.sh --test` prouve que la dernière se restaure. Journal : `/var/log/keke-beauty-backup.log` ; renseignez `BACKUP_PING_URL` pour être **alerté** si une sauvegarde manque.
+- **Restaurer** : `sudo sh deploy/restore.sh --list`, puis `sudo sh deploy/restore.sh latest` (ou l'identifiant choisi). Le script demande confirmation et garde l'ancienne base sous un autre nom. Serveur perdu : remettez votre copie de `deploy/.env` sur le nouveau, lancez `install.sh`, puis `restore.sh`.
+- **Limite** : au pire, une journée de données est perdue. L'archivage WAL ci-dessous réduit cette perte ; il n'est pas fourni.
+- **Pays d'hébergement** : les sauvegardes contiennent des données personnelles, même chiffrées. Un stockage hors de la CEDEAO demande l'autorisation préalable de l'ARTCI.
+- **PostgreSQL (autre installation)** : sauvegarde quotidienne **et** archivage WAL pour la restauration à un instant donné (PITR) ; testez une restauration avant l'ouverture. L'application sait aussi faire des sauvegardes complètes (`pg_dump`) depuis le back-office du SuperAdmin : voir §10.
 - Les **clés de chiffrement** (Data Protection : secrets TOTP) sont dans la base, **elles-mêmes chiffrées** (AES-256-GCM) par `DataProtection__KeyEncryptionKey` : une copie de la base ou d'une sauvegarde ne suffit donc pas à ouvrir les secrets 2FA. **Conservez cette clé dans le coffre de secrets, et sauvegardez-la séparément de la base** : sans elle, les clés stockées sont illisibles et chaque utilisateur doit réenrôler son authentificateur. Les clés qu'une version antérieure avait stockées en clair sont chiffrées automatiquement au démarrage.
 - **MinIO / S3** : activez le versionnement ou la réplication du bucket `private-kyc` (pièces d'identité) ; ce bucket ne doit jamais être public. `public-media` peut être placé derrière un CDN.
 - **Rétention** : les pièces d'identité des comptes supprimés sont effacées ; définissez avec votre conseil juridique la durée de conservation des dossiers KYC des partenaires actifs.

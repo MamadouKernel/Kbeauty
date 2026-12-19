@@ -39,7 +39,7 @@ Légende : ✅ fait dans le code · 🔧 à faire par l'exploitant avant l'ouver
 | **Service push du navigateur (VAPID)** | Notifications push | 🟡 Côté serveur et client écrits, **jamais testé en réel** | Test sur HTTPS avec un vrai navigateur |
 | **Redis** | Temps réel et limites de débit partagées entre instances | ✅ Mot de passe, sans port publié ni persistance ; limites partagées avec repli si Redis tombe ; testé avec un vrai Redis (limite commune entre deux serveurs, repli, expiration) | **Inutile avec une seule instance** (laisser vide). Plusieurs instances : Redis géré avec TLS et mot de passe, même chaîne partout |
 | **Supervision** (collecteur OpenTelemetry, Prometheus, Alertmanager, Grafana, sonde de disponibilité, Jaeger) | Disponibilité, erreurs, paiements, sécurité | ✅ Pile auto-hébergée fournie (profil `observability`), 12 alertes, tableau de bord de 14 panneaux, exercice d'alerte réel réussi (voir PENTEST.md) | Destinataires réels des alertes (relais SMTP, astreinte), contrôle externe de `/health/ready`, journaux (Loki), sauvegarde des volumes |
-| **Domaine, TLS, proxy** | Accès public | 🔧 Hors code | Nom de domaine, certificat, `Proxy__TrustForwardedHeaders=true`, `AllowedHosts` |
+| **Domaine, TLS, proxy** | Accès public | ✅ Caddy fourni (`deploy/`), certificat automatique | Nom de domaine et DNS |
 | **Sauvegardes et PITR** | Reprise sur incident | ✅ Scripts et sauvegarde depuis l'application testés, restauration vérifiée (20/10/2026) | Planification, archivage WAL (PITR), test de restauration régulier, sauvegarde séparée des buckets |
 | **Yango** | Lien d'itinéraire | ✅ Lien officiel | Identifiant partenaire (facultatif) |
 
@@ -93,7 +93,8 @@ Légende : ✅ fait dans le code · 🔧 à faire par l'exploitant avant l'ouver
 - ✅ `/health/live`, `/health/ready`, journaux structurés avec identifiant de requête.
 - ✅ Un redéploiement de l'API ne casse plus le site : nginx résout l'adresse de l'API à chaque requête (vérifié en recréant le conteneur sans redémarrer le web).
 - ✅ Scripts `scripts/backup-postgres.sh` (sauvegarde compressée vérifiée) et `scripts/verify-restore.sh` (restaure dans une base jetable et compare les volumes de toutes les tables) ; essayés sur la base de développement : 39 tables identiques après restauration, extension PostGIS comprise.
-- 🔧 Planifier la sauvegarde quotidienne, **activer l'archivage WAL pour la restauration à un instant donné (PITR)** et rejouer `verify-restore.sh` régulièrement ; versionnement du bucket `private-kyc`.
+- ✅ Installation de production (`deploy/`) : HTTPS automatique, sauvegarde chiffrée chaque nuit hors du serveur, essai de restauration chaque semaine (DEPLOYMENT.md §3 et §4). 🔧 Fournir l'espace de stockage, garder `deploy/.env` dans un coffre, renseigner `BACKUP_PING_URL`.
+- 🔧 Pour perdre moins d'une journée de données au pire, **activer l'archivage WAL pour la restauration à un instant donné (PITR)** et rejouer `verify-restore.sh` régulièrement ; versionnement du bucket `private-kyc`.
 - 🔧 Supervision et alertes (disponibilité, erreurs 5xx, échecs de paiement, tâches de fond).
 - ✅ Traces OpenTelemetry et backplane Redis pour SignalR (voir DEPLOYMENT.md §5).
 - ✅ Tests de bout en bout Playwright (`e2e/`), à lancer contre la pile Docker : voir `e2e/README.md`.

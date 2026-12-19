@@ -8,6 +8,8 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 RUN apt-get update \
     && apt-get install -y --no-install-recommends postgresql-client \
     && rm -rf /var/lib/apt/lists/*
+# Uploaded files when Storage:Provider=Disk (deploy/compose.yml): a new volume mounted here takes this owner.
+RUN install -d -o $APP_UID -g $APP_UID -m 700 /files
 WORKDIR /app
 COPY --from=build /app/publish .
 USER $APP_UID
