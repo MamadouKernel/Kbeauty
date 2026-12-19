@@ -12356,6 +12356,12 @@ export interface components {
       /** Format: date-time */
       createdAt: string;
     };
+    ExportedTreatmentNote: {
+      establishment: string;
+      notes: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
     FinanceSummary: {
       plans: components['schemas']['PlanCountDto'][];
       /** Format: double */
@@ -13199,6 +13205,7 @@ export interface components {
       twoFactorEnabled: boolean;
       establishments: components['schemas']['ExportedEstablishment'][];
       appointments: components['schemas']['ExportedAppointment'][];
+      treatmentNotes: components['schemas']['ExportedTreatmentNote'][];
       notifications: components['schemas']['ExportedNotification'][];
     };
     PhoneCodeRequest: {

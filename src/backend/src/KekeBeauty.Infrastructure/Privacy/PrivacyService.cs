@@ -13,6 +13,8 @@ public sealed record ExportedAppointment(Guid Id, string Establishment, DateTime
 
 public sealed record ExportedEstablishment(Guid Id, string Name, string Status, DateTimeOffset CreatedAt);
 
+public sealed record ExportedTreatmentNote(string Establishment, string Notes, DateTimeOffset UpdatedAt);
+
 public sealed record ExportedNotification(string Title, string Body, DateTimeOffset CreatedAt);
 
 /// <summary>Everything the platform holds about one person (right of access, law no. 2013-450).</summary>
@@ -28,6 +30,7 @@ public sealed record PersonalDataExport(
     bool TwoFactorEnabled,
     IReadOnlyList<ExportedEstablishment> Establishments,
     IReadOnlyList<ExportedAppointment> Appointments,
+    IReadOnlyList<ExportedTreatmentNote> TreatmentNotes,
     IReadOnlyList<ExportedNotification> Notifications);
 
 public sealed record DeleteAccountInput(string? Password);
@@ -66,6 +69,13 @@ public sealed class PrivacyService(KekeBeautyDbContext db, IPasswordHasher<User>
             orderby a.StartsAt
             select new ExportedAppointment(a.Id, e.Name, a.StartsAt, a.Status.ToString(), a.ClientNote, a.ClientPhone))
             .ToListAsync(ct);
+        var treatmentNotes = await (
+            from n in db.ClientTechnicalNotes.AsNoTracking()
+            where n.ClientUserId == userId && n.Notes != null
+            join e in db.Establishments.AsNoTracking() on n.EstablishmentId equals e.Id
+            orderby n.UpdatedAt
+            select new ExportedTreatmentNote(e.Name, n.Notes!, n.UpdatedAt))
+            .ToListAsync(ct);
         var notifications = await db.Notifications.AsNoTracking().Where(n => n.UserId == userId)
             .OrderByDescending(n => n.CreatedAt).Take(500).Select(n => new ExportedNotification(n.Title, n.Body, n.CreatedAt)).ToListAsync(ct);
 
@@ -82,7 +92,7 @@ public sealed class PrivacyService(KekeBeautyDbContext db, IPasswordHasher<User>
 
         return Result.Success(new PersonalDataExport(
             time.GetUtcNow(), user.Id, user.Email, user.FirstName, user.LastName, user.Roles, user.CreatedAt, user.TermsAcceptedAt,
-            user.TotpEnabled, establishments, appointments, notifications));
+            user.TotpEnabled, establishments, appointments, treatmentNotes, notifications));
     }
 
     public async Task<Result> DeleteAsync(Guid userId, string? password, string? ip, CancellationToken ct)

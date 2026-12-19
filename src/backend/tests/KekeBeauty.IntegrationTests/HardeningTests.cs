@@ -76,6 +76,12 @@ public sealed class HardeningTests(ApiFixture api)
                 new BookingRequest(salon.Id, [salon.ServiceHour], null, TestSalons.NextOpenDay(api), Phone, "Allergie au latex"));
             booked.EnsureSuccessStatusCode();
 
+            await WithDbAsync(async db =>
+            {
+                db.ClientTechnicalNotes.Add(new ClientTechnicalNote { EstablishmentId = salon.Id, ClientUserId = client.UserId, Notes = "Vernis rouge", UpdatedByUserId = salon.Owner.UserId, UpdatedAt = DateTimeOffset.UtcNow });
+                await db.SaveChangesAsync();
+            });
+
             var response = await client.Client.GetAsync("/api/v1/me/export");
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             response.Content.Headers.ContentDisposition!.FileName.Should().Be("mes-donnees-keke-beauty.json");
@@ -84,6 +90,7 @@ public sealed class HardeningTests(ApiFixture api)
             export.Email.Should().Be(client.Email);
             export.TermsAcceptedAt.Should().NotBeNull();
             export.Appointments.Should().ContainSingle().Which.Should().Match<ExportedAppointment>(a => a.Phone != null && a.Phone.EndsWith("5566", StringComparison.Ordinal) && a.Note == "Allergie au latex");
+            export.TreatmentNotes.Should().ContainSingle().Which.Notes.Should().Be("Vernis rouge");
             export.Notifications.Should().NotBeEmpty();
 
             (await salon.Owner.Client.GetFromJsonAsync<PersonalDataExport>("/api/v1/me/export"))!.Establishments.Should().ContainSingle(e => e.Id == salon.Id);

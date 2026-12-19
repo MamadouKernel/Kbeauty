@@ -64,6 +64,7 @@ public static class LegalDefaults
 
         - Compte : nom, prénom, adresse e-mail, mot de passe (conservé sous forme chiffrée), préférences de double authentification.
         - Rendez-vous : établissement, date, prestations, numéro de téléphone et note éventuelle.
+        - Notes de soin : produits, teintes et préférences que l'établissement note pour vos prochains soins. Aucune information de santé ne doit y figurer.
         - Professionnels : coordonnées de l'établissement, pièce d'identité du gérant (traitée de manière confidentielle et accessible aux seuls administrateurs habilités, chaque consultation étant journalisée) et informations de facturation.
         - Données techniques : adresse IP et appareil des sessions, pour la sécurité du compte.
         - Notifications : si vous les activez, l'abonnement de votre navigateur aux notifications et votre numéro de téléphone pour les SMS ou WhatsApp.
@@ -74,7 +75,7 @@ public static class LegalDefaults
 
         ## Destinataires
 
-        Les établissements reçoivent les informations nécessaires à vos rendez-vous. Nos prestataires de paiement, d'envoi de messages (e-mail, SMS, WhatsApp) et d'hébergement ne reçoivent que ce qui est indispensable à leur service. Vos données ne sont pas vendues.
+        Les établissements reçoivent les informations nécessaires à vos rendez-vous. Les notes de soin ne sont visibles que par l'établissement qui les a écrites. Nos prestataires de paiement, d'envoi de messages (e-mail, SMS, WhatsApp) et d'hébergement ne reçoivent que ce qui est indispensable à leur service. Vos données ne sont pas vendues.
 
         ## Cartes et itinéraires
 
@@ -82,7 +83,7 @@ public static class LegalDefaults
 
         ## Durées de conservation
 
-        Les données du compte sont conservées tant qu'il est actif. À la suppression du compte, les informations personnelles sont effacées et les rendez-vous passés sont conservés sans données personnelles. Les images de la pièce d'identité d'un professionnel sont supprimées à l'issue d'une durée fixée par l'administration après la décision de vérification. Les données de facturation sont conservées pendant la durée exigée par la loi.
+        Les données du compte sont conservées tant qu'il est actif. À la suppression du compte, les informations personnelles et les notes de soin sont effacées et les rendez-vous passés sont conservés sans données personnelles. Les images de la pièce d'identité d'un professionnel sont supprimées à l'issue d'une durée fixée par l'administration après la décision de vérification. Les données de facturation sont conservées pendant la durée exigée par la loi.
 
         ## Vos droits
 
