@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 step() { echo; echo "=== $1"; }
 psql() { docker compose exec -T postgres psql -U keke -d kekebeauty -At -v ON_ERROR_STOP=1 -c "$1"; }
 api_sh() { docker compose exec -T api sh -c "$1"; }
-trap 'code=$?; [ $code -eq 0 ] || docker compose logs --tail 60 || true' EXIT
+trap '[ $? -eq 0 ] || docker compose logs --tail 60 || true' EXIT
 
 step "Without settings, the installer lists them and stops"
 if sh install.sh > first-run.txt; then echo "should have stopped" >&2; exit 1; fi
@@ -29,10 +29,10 @@ sh install.sh
 
 step "HTTPS, redirection, headers"
 curl -fsSk --retry 10 --retry-delay 2 --retry-all-errors https://localhost/health/ready
-curl -fsSk https://localhost/api/v1/categories | grep -q salon-de-coiffure
-curl -fsSk https://localhost/ | grep -qi '<html'
+grep -q salon-de-coiffure <<< "$(curl -fsSk https://localhost/api/v1/categories)"
+grep -qi '<html' <<< "$(curl -fsSk https://localhost/)"
 [ "$(curl -s -o /dev/null -w '%{redirect_url}' http://localhost/)" = "https://localhost/" ]
-curl -skI https://localhost/ | grep -qi '^strict-transport-security'
+grep -qi '^strict-transport-security' <<< "$(curl -skI https://localhost/)"
 published="$(docker compose ps --format '{{.Service}} {{.Ports}}' | grep -E '0\.0\.0\.0|\[::\]' | cut -d' ' -f1 | sort -u)"
 [ "$published" = "caddy" ] || { echo "published ports: $published" >&2; exit 1; }
 
