@@ -25,15 +25,14 @@ public sealed record TeamAppointmentDto(
     DateTimeOffset? StartedAt,
     DateTimeOffset? FinishedAt,
     decimal TipAmount,
-    string? Allergies,
     bool CanStart,
     bool CanFinish);
 
 public sealed record TeamPlanningDto(string Date, string Timezone, IReadOnlyList<TeamAppointmentDto> Appointments);
 
-public sealed record TechnicalNoteDto(string? Allergies, string? Notes, DateTimeOffset? UpdatedAt);
+public sealed record TechnicalNoteDto(string? Notes, DateTimeOffset? UpdatedAt);
 
-public sealed record TechnicalNoteInput(string? Allergies, string? Notes);
+public sealed record TechnicalNoteInput(string? Notes);
 
 // ───────── Commissions and tips ─────────
 

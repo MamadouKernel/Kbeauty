@@ -12,7 +12,7 @@ export type KycCheck = Schemas['KycCheck'];
 export type ReviewInfo = Schemas['ReviewInfo'];
 
 export type Decision = 'Approve' | 'Reject' | 'RequestChanges';
-export type DocumentSide = 'front' | 'back' | 'selfie';
+export type DocumentSide = 'front' | 'back';
 
 /** Admin review queue (`/api/v1/admin/kyc`). Identity documents are fetched as blobs: never as public URLs. */
 @Injectable({ providedIn: 'root' })

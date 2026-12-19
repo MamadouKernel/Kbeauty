@@ -49,7 +49,7 @@ describe('TeamService', () => {
   });
 
   it('saves the technical note of a client of one establishment', async () => {
-    const input = { allergies: 'Latex', notes: null };
+    const input = { notes: 'Vernis rouge' };
     const pending = service.saveNote('e1', 'c1', input);
 
     const request = http.expectOne('/api/v1/team/establishments/e1/clients/c1/note');
@@ -57,7 +57,7 @@ describe('TeamService', () => {
     expect(request.request.body).toEqual(input);
     request.flush({ ...input, updatedAt: '2026-10-18T10:00:00Z' });
 
-    expect((await pending).allergies).toBe('Latex');
+    expect((await pending).notes).toBe('Vernis rouge');
   });
 
   it('sends the period of the commissions only when given', async () => {

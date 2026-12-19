@@ -26,7 +26,6 @@ export interface TeamAppointment {
   readonly startedAt: string | null;
   readonly finishedAt: string | null;
   readonly tipAmount: number;
-  readonly allergies: string | null;
   readonly canStart: boolean;
   readonly canFinish: boolean;
 }
@@ -38,7 +37,6 @@ export interface TeamPlanning {
 }
 
 export interface TechnicalNote {
-  readonly allergies: string | null;
   readonly notes: string | null;
   readonly updatedAt: string | null;
 }
@@ -178,7 +176,7 @@ export class TeamService {
   saveNote(
     establishmentId: string,
     clientId: string,
-    input: { allergies: string | null; notes: string | null },
+    input: { notes: string | null },
   ): Promise<TechnicalNote> {
     return firstValueFrom(
       this.http.put<TechnicalNote>(this.noteUrl(establishmentId, clientId), input),

@@ -32,7 +32,7 @@ Légende : ✅ présent · 🟡 partiel · ⬜ à faire · ➕ n'existe pas en V
 | 21 | **Pass QR client** + **scanner QR partenaire** | ✅ | 2 |
 | 22 | **Portail collaboratrice** : planning du jour | ✅ | 3 |
 | 23 | **Poste de travail** : chrono début / fin de soin | ✅ | 3 |
-| 24 | **Fiche technique cliente** (notes de soin, allergies) | ✅ | 3 |
+| 24 | **Fiche technique cliente** (notes de soin ; le champ allergies a été retiré : donnée de santé) | ✅ | 3 |
 | 25 | **Commissions collaboratrice** + pourboires | ✅ (commission figée à la fin du soin ; versement par mobile money) | 3 |
 | 26 | **Pourboire** après un soin | ✅ (payé en ligne, versé à la collaboratrice) | 3 |
 | 27 | Avis avec photos avant / après | ✅ (4 photos au plus, masquées avec l'avis) | 3 |

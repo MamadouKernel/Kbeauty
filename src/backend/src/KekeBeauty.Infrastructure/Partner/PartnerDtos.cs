@@ -111,7 +111,6 @@ public sealed record KycView(
     DateOnly? DocumentExpiry,
     bool HasFront,
     bool HasBack,
-    bool HasSelfie,
     string? ReviewComment);
 
 // ───────── Admin review ─────────
@@ -137,8 +136,7 @@ public sealed record ReviewIdentity(
     string DocumentNumber,
     DateOnly? DocumentExpiry,
     bool HasFront,
-    bool HasBack,
-    bool HasSelfie);
+    bool HasBack);
 
 public sealed record ReviewDetail(
     Guid ReviewId,

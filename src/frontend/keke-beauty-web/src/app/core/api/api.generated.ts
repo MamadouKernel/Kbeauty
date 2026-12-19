@@ -12560,7 +12560,6 @@ export interface components {
       documentExpiry: null | string;
       hasFront: boolean;
       hasBack: boolean;
-      hasSelfie: boolean;
       reviewComment: null | string;
     };
     LateInput: {
@@ -13551,7 +13550,6 @@ export interface components {
       documentExpiry: null | string;
       hasFront: boolean;
       hasBack: boolean;
-      hasSelfie: boolean;
     };
     ReviewInfo: {
       status: string;
@@ -13733,7 +13731,6 @@ export interface components {
       finishedAt: null | string;
       /** Format: double */
       tipAmount: number;
-      allergies: null | string;
       canStart: boolean;
       canFinish: boolean;
     };
@@ -13770,13 +13767,11 @@ export interface components {
       appointments: components['schemas']['TeamAppointmentDto'][];
     };
     TechnicalNoteDto: {
-      allergies: null | string;
       notes: null | string;
       /** Format: date-time */
       updatedAt: null | string;
     };
     TechnicalNoteInput: {
-      allergies: null | string;
       notes: null | string;
     };
     TemplateDto: {

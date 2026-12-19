@@ -117,13 +117,13 @@ public sealed class PrivacyService(KekeBeautyDbContext db, IPasswordHasher<User>
         }
 
         var identity = await db.KycIdentities.FirstOrDefaultAsync(k => k.UserId == userId, ct);
-        var keys = identity is null ? [] : new[] { identity.FrontKey, identity.BackKey, identity.SelfieKey }.Where(k => k is not null).Select(k => k!).ToList();
+        var keys = identity is null ? [] : new[] { identity.FrontKey, identity.BackKey }.Where(k => k is not null).Select(k => k!).ToList();
         if (identity is not null)
         {
             identity.HolderName = string.Empty;
             identity.DocumentNumber = string.Empty;
             identity.DocumentExpiry = null;
-            identity.FrontKey = identity.BackKey = identity.SelfieKey = null;
+            identity.FrontKey = identity.BackKey = null;
         }
 
         // Unpublished drafts stay as hidden shells without an owner; past appointments keep their history without personal details.

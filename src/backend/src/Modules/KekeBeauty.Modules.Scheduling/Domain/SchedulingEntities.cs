@@ -200,12 +200,11 @@ public sealed class Dispute : Entity
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
 }
 
-/// <summary>Treatment notes of a client in one establishment: allergies and what to remember next time.</summary>
+/// <summary>Treatment notes of a client in one establishment (products, shades, preferences). No health data: it would need an ARTCI authorisation.</summary>
 public sealed class ClientTechnicalNote : Entity
 {
     public required Guid EstablishmentId { get; init; }
     public required Guid ClientUserId { get; init; }
-    public string? Allergies { get; set; }
     public string? Notes { get; set; }
     public Guid UpdatedByUserId { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

@@ -87,17 +87,13 @@ public sealed class KycService(KekeBeautyDbContext db, IFileStorage storage, Tim
         }
 
         var previous = identity.KeyOf(side);
-        switch (side)
+        if (side == DocumentSide.Front)
         {
-            case DocumentSide.Front:
-                identity.FrontKey = key;
-                break;
-            case DocumentSide.Back:
-                identity.BackKey = key;
-                break;
-            default:
-                identity.SelfieKey = key;
-                break;
+            identity.FrontKey = key;
+        }
+        else
+        {
+            identity.BackKey = key;
         }
 
         identity.Status = KycStatus.Draft;
@@ -127,6 +123,5 @@ public sealed class KycService(KekeBeautyDbContext db, IFileStorage storage, Tim
         k.DocumentExpiry,
         k.FrontKey is not null,
         k.BackKey is not null,
-        k.SelfieKey is not null,
         k.ReviewComment);
 }

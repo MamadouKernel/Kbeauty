@@ -24,7 +24,6 @@ public enum DocumentSide
 {
     Front,
     Back,
-    Selfie,
 }
 
 /// <summary>
@@ -40,7 +39,6 @@ public sealed class KycIdentity : Entity
     public DateOnly? DocumentExpiry { get; set; }
     public string? FrontKey { get; set; }
     public string? BackKey { get; set; }
-    public string? SelfieKey { get; set; }
     public KycStatus Status { get; set; } = KycStatus.Draft;
     public DateTimeOffset? SubmittedAt { get; set; }
     public Guid? ReviewedBy { get; set; }
@@ -58,12 +56,7 @@ public sealed class KycIdentity : Entity
 
     public bool HasRequiredDocuments => FrontKey is not null && BackKey is not null;
 
-    public string? KeyOf(DocumentSide side) => side switch
-    {
-        DocumentSide.Front => FrontKey,
-        DocumentSide.Back => BackKey,
-        _ => SelfieKey,
-    };
+    public string? KeyOf(DocumentSide side) => side == DocumentSide.Front ? FrontKey : BackKey;
 }
 
 /// <summary>One submission of an establishment to the admin team (PRD §8.2 <c>establishment_reviews</c>).</summary>

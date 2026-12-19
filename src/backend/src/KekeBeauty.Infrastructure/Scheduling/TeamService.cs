@@ -12,7 +12,6 @@ public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time)
 {
     public const decimal MaxCommissionPercent = 100m;
     public const int MaxNoteLength = 2000;
-    public const int MaxAllergiesLength = 500;
 
     /// <summary>A treatment can be started a little before its slot, never a day ahead.</summary>
     public static readonly TimeSpan EarlyStart = TimeSpan.FromMinutes(30);
@@ -169,9 +168,6 @@ public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time)
         var clientIds = appointments.Where(a => a.ClientUserId != null).Select(a => a.ClientUserId!.Value).Distinct().ToList();
         var names = await db.Users.AsNoTracking().Where(u => clientIds.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => $"{u.FirstName} {u.LastName}".Trim(), ct);
-        var notes = await db.ClientTechnicalNotes.AsNoTracking()
-            .Where(n => establishmentIds.Contains(n.EstablishmentId) && clientIds.Contains(n.ClientUserId))
-            .ToDictionaryAsync(n => (n.EstablishmentId, n.ClientUserId), n => n.Allergies, ct);
         var resourceNames = mine.ToDictionary(r => r.Id, r => r.Name);
 
         var items = appointments.Select(a => new TeamAppointmentDto(
@@ -188,7 +184,6 @@ public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time)
             a.StartedAt,
             a.FinishedAt,
             a.TipAmount,
-            a.ClientUserId is { } c ? notes.GetValueOrDefault((a.EstablishmentId, c)) : null,
             CanStart(a, now),
             a.StartedAt != null && a.FinishedAt == null)).ToList();
         return Result.Success(new TeamPlanningDto(day.ToString("yyyy-MM-dd"), timezone, items));
@@ -250,7 +245,7 @@ public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time)
         return await ProjectAsync(userId, appointment, ct);
     }
 
-    // ───────── Technical notes (allergies, what to remember) ─────────
+    // ───────── Technical notes (what to remember next time) ─────────
 
     public async Task<Result<TechnicalNoteDto>> GetNoteAsync(Guid userId, Guid establishmentId, Guid clientUserId, CancellationToken ct)
     {
@@ -261,7 +256,7 @@ public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time)
         }
 
         var note = await db.ClientTechnicalNotes.AsNoTracking().FirstOrDefaultAsync(n => n.EstablishmentId == establishmentId && n.ClientUserId == clientUserId, ct);
-        return Result.Success(new TechnicalNoteDto(note?.Allergies, note?.Notes, note?.UpdatedAt));
+        return Result.Success(new TechnicalNoteDto(note?.Notes, note?.UpdatedAt));
     }
 
     public async Task<Result<TechnicalNoteDto>> SaveNoteAsync(Guid userId, Guid establishmentId, Guid clientUserId, TechnicalNoteInput input, CancellationToken ct)
@@ -272,11 +267,10 @@ public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time)
             return Result.Failure<TechnicalNoteDto>(allowed.Error);
         }
 
-        var allergies = Clean(input.Allergies);
         var notes = Clean(input.Notes);
-        if (allergies?.Length > MaxAllergiesLength || notes?.Length > MaxNoteLength)
+        if (notes?.Length > MaxNoteLength)
         {
-            return Result.Failure<TechnicalNoteDto>(SchedulingErrors.Invalid($"Allergies : {MaxAllergiesLength} caractères au plus ; notes : {MaxNoteLength}."));
+            return Result.Failure<TechnicalNoteDto>(SchedulingErrors.Invalid($"Notes : {MaxNoteLength} caractères au plus."));
         }
 
         var note = await db.ClientTechnicalNotes.FirstOrDefaultAsync(n => n.EstablishmentId == establishmentId && n.ClientUserId == clientUserId, ct);
@@ -286,12 +280,11 @@ public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time)
             db.ClientTechnicalNotes.Add(note);
         }
 
-        note.Allergies = allergies;
         note.Notes = notes;
         note.UpdatedByUserId = userId;
         note.UpdatedAt = time.GetUtcNow();
         await db.SaveChangesAsync(ct);
-        return Result.Success(new TechnicalNoteDto(note.Allergies, note.Notes, note.UpdatedAt));
+        return Result.Success(new TechnicalNoteDto(note.Notes, note.UpdatedAt));
     }
 
     // ───────── Helpers ─────────

@@ -94,7 +94,7 @@ public sealed class ReviewService(
             identity is null
                 ? null
                 : new ReviewIdentity(identity.Status.ToString(), identity.HolderName, identity.DocumentType.ToString(), identity.DocumentNumber,
-                    identity.DocumentExpiry, identity.FrontKey is not null, identity.BackKey is not null, identity.SelfieKey is not null),
+                    identity.DocumentExpiry, identity.FrontKey is not null, identity.BackKey is not null),
             checks);
     }
 
@@ -106,7 +106,7 @@ public sealed class ReviewService(
             where r.Id == reviewId
             join e in db.Establishments.AsNoTracking() on r.EstablishmentId equals e.Id
             join k in db.KycIdentities.AsNoTracking() on e.OwnerUserId equals (Guid?)k.UserId
-            select side == DocumentSide.Front ? k.FrontKey : side == DocumentSide.Back ? k.BackKey : k.SelfieKey)
+            select side == DocumentSide.Front ? k.FrontKey : k.BackKey)
             .FirstOrDefaultAsync(ct);
         if (key is null)
         {

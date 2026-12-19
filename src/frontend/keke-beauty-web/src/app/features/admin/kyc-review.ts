@@ -36,7 +36,6 @@ const DECISIONS: readonly {
 const SIDES: readonly { readonly side: DocumentSide; readonly label: string }[] = [
   { side: 'front', label: 'Recto' },
   { side: 'back', label: 'Verso' },
-  { side: 'selfie', label: 'Selfie' },
 ];
 
 const CHECK_ICONS: Readonly<Record<string, string>> = { ok: '✓', warning: '!', error: '✕' };
@@ -393,11 +392,7 @@ export class KycReview {
 
   protected available(review: ReviewDetail, side: DocumentSide): boolean {
     const identity = review.identity;
-    return side === 'front'
-      ? !!identity?.hasFront
-      : side === 'back'
-        ? !!identity?.hasBack
-        : !!identity?.hasSelfie;
+    return side === 'front' ? !!identity?.hasFront : !!identity?.hasBack;
   }
 
   protected async open(reviewId: string, side: DocumentSide): Promise<void> {

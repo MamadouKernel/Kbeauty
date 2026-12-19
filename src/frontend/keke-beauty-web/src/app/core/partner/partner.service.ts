@@ -18,7 +18,7 @@ export type KycView = Schemas['KycView'];
 export type MissingItem = Schemas['MissingItem'];
 export type ReviewInfo = Schemas['ReviewInfo'];
 
-export type DocumentSide = 'front' | 'back' | 'selfie';
+export type DocumentSide = 'front' | 'back';
 
 export interface PartnerServiceRevenueRow {
   readonly serviceName: string;

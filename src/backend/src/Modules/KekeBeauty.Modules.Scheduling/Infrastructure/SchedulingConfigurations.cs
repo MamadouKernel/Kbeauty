@@ -45,7 +45,6 @@ public sealed class ClientTechnicalNoteConfiguration : IEntityTypeConfiguration<
         builder.ToTable("client_technical_notes", "scheduling");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
-        builder.Property(x => x.Allergies).HasMaxLength(500);
         builder.Property(x => x.Notes).HasMaxLength(2000);
         builder.HasIndex(x => new { x.EstablishmentId, x.ClientUserId }).IsUnique();
     }

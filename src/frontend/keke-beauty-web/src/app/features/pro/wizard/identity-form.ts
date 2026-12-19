@@ -23,13 +23,11 @@ import {
 interface DocumentSlot {
   readonly side: DocumentSide;
   readonly label: string;
-  readonly required: boolean;
 }
 
 const SLOTS: readonly DocumentSlot[] = [
-  { side: 'front', label: 'Recto de la pièce', required: true },
-  { side: 'back', label: 'Verso de la pièce', required: true },
-  { side: 'selfie', label: 'Selfie avec la pièce (facultatif)', required: false },
+  { side: 'front', label: 'Recto de la pièce' },
+  { side: 'back', label: 'Verso de la pièce' },
 ];
 
 const STATUS_MESSAGES: Readonly<Record<string, string>> = {
@@ -177,7 +175,7 @@ const STATUS_MESSAGES: Readonly<Record<string, string>> = {
         <div class="doc">
           <label [for]="'kyc-file-' + slot.side">{{ slot.label }}</label>
           <span class="doc__state" [class.done]="sent(slot.side)">
-            {{ sent(slot.side) ? 'Envoyé ✓' : slot.required ? 'À envoyer' : 'Non envoyé' }}
+            {{ sent(slot.side) ? 'Envoyé ✓' : 'À envoyer' }}
           </span>
           @if (editable()) {
             <input
@@ -244,7 +242,7 @@ export class IdentityForm implements OnInit {
 
   protected sent(side: DocumentSide): boolean {
     const kyc = this.kyc();
-    return side === 'front' ? !!kyc?.hasFront : side === 'back' ? !!kyc?.hasBack : !!kyc?.hasSelfie;
+    return side === 'front' ? !!kyc?.hasFront : !!kyc?.hasBack;
   }
 
   protected async save(): Promise<void> {

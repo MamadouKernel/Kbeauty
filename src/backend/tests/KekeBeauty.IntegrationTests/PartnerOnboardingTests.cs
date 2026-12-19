@@ -300,7 +300,7 @@ public sealed class PartnerOnboardingTests(ApiFixture api)
             (await partner.Client.PutAsJsonAsync("/api/v1/pro/kyc", Identity with { DocumentType = "Library card" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await partner.Client.PutAsJsonAsync("/api/v1/pro/kyc", Identity)).StatusCode.Should().Be(HttpStatusCode.OK);
             using var badSide = TestAccounts.FileForm(TestAccounts.Png());
-            (await partner.Client.PutAsync("/api/v1/pro/kyc/documents/top", badSide)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await partner.Client.PutAsync("/api/v1/pro/kyc/documents/selfie", badSide)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
             (await DetailAsync(partner, id)).Media.Should().BeEmpty();
         }

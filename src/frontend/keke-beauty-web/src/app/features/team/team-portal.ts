@@ -24,7 +24,7 @@ type Step = 'todo' | 'running' | 'done' | 'absent';
 
 /**
  * `/equipe` — the collaborator's day: her appointments, a timer to start and finish each treatment,
- * the client's technical note (allergies first) and what she has earned.
+ * the client's technical note and what she has earned.
  */
 @Component({
   selector: 'app-team-portal',
@@ -76,12 +76,6 @@ type Step = 'todo' | 'running' | 'done' | 'absent';
     }
     .meta {
       color: var(--kb-ink-muted);
-    }
-    .alert {
-      padding: 0.5rem 0.75rem;
-      border-radius: var(--radius-md);
-      background: color-mix(in srgb, var(--kb-danger, #b3261e) 10%, var(--kb-card));
-      font-weight: 600;
     }
     .timer {
       font-variant-numeric: tabular-nums;
@@ -168,9 +162,6 @@ type Step = 'todo' | 'running' | 'done' | 'absent';
                 <span class="meta">{{ stepLabel(a) }}</span>
               </div>
               <p class="meta">{{ summary(a) }} · {{ a.establishmentName }}</p>
-              @if (a.allergies) {
-                <p class="alert" role="alert">Allergies : {{ a.allergies }}</p>
-              }
               @if (a.startedAt && !a.finishedAt) {
                 <p class="timer" role="timer" aria-label="Durée du soin">
                   {{ chrono(a.startedAt) }}
@@ -214,16 +205,6 @@ type Step = 'todo' | 'running' | 'done' | 'absent';
               @if (openNote() === a.id) {
                 <form class="stack" (ngSubmit)="saveNote(a)">
                   <label class="stack">
-                    Allergies et contre-indications
-                    <textarea
-                      class="admin-input"
-                      name="allergies"
-                      rows="2"
-                      maxlength="500"
-                      [(ngModel)]="allergies"
-                    ></textarea>
-                  </label>
-                  <label class="stack">
                     Notes de soin (produits, teintes, préférences)
                     <textarea
                       class="admin-input"
@@ -232,6 +213,7 @@ type Step = 'todo' | 'running' | 'done' | 'absent';
                       maxlength="2000"
                       [(ngModel)]="notes"
                     ></textarea>
+                    <span class="hint">N'indiquez aucune information de santé.</span>
                   </label>
                   <div class="actions">
                     <button class="btn btn-primary btn-sm" type="submit" [disabled]="busy()">
@@ -403,7 +385,6 @@ export class TeamPortal {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly openNote = signal<string | null>(null);
-  protected allergies = '';
   protected notes = '';
 
   protected readonly memberships = resource({ loader: () => this.team.memberships() });
@@ -517,7 +498,6 @@ export class TeamPortal {
     this.error.set('');
     try {
       const note = await this.team.note(a.establishmentId, a.clientUserId);
-      this.allergies = note.allergies ?? '';
       this.notes = note.notes ?? '';
       this.openNote.set(a.id);
     } catch (error) {
@@ -528,7 +508,6 @@ export class TeamPortal {
   protected saveNote(a: TeamAppointment): Promise<void> {
     return this.run(async () => {
       await this.team.saveNote(a.establishmentId, a.clientUserId!, {
-        allergies: this.allergies.trim() || null,
         notes: this.notes.trim() || null,
       });
       this.openNote.set(null);

@@ -327,7 +327,7 @@ Depuis « Inscrire mon établissement », je me connecte par OTP puis je suis un
 2. **Localisation** : Pays > Région > Ville > Commune, adresse textuelle et **position GPS exacte** (pointeur déplaçable sur la carte, pré-positionné par la géolocalisation du navigateur).
 3. **Horaires** : horaires par jour de la semaine (plusieurs plages possibles par jour, ex. pause déjeuner).
 4. **Photo de profil / devanture** (obligatoire).
-5. **Pièce d'identité du gérant** : type (CNI, passeport, permis, carte consulaire), numéro, recto et verso, plus un selfie facultatif.
+5. **Pièce d'identité du gérant** : type (CNI, passeport, permis, carte consulaire), numéro, recto et verso.
 6. **Récapitulatif et soumission**.
 
 - CA : brouillon sauvegardé à chaque étape (reprise possible).
@@ -456,7 +456,7 @@ Mobile Money (**Wave, Orange Money, MTN, Moov**…) et **cartes bancaires (Visa,
 - `establishment_stats_daily` (establishment_id, day, views, call_clicks, directions_clicks)
 
 **onboarding**
-- `kyc_identities` (id, user_id, document_type, document_number, document_expiry, front_key, back_key, selfie_key, status, reviewed_by, reviewed_at, rejection_reason)
+- `kyc_identities` (id, user_id, document_type, document_number, document_expiry, front_key, back_key, status, reviewed_by, reviewed_at, rejection_reason)
 - `establishment_reviews` (id, establishment_id, status [PendingReview|Approved|Rejected|ChangesRequested], comment, reviewed_by, reviewed_at)
 
 **scheduling**

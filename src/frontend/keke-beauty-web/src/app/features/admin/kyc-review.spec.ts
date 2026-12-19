@@ -33,8 +33,7 @@ const REVIEW: ReviewDetail = {
     documentNumber: 'CI001234567',
     documentExpiry: '2032-05-01',
     hasFront: true,
-    hasBack: true,
-    hasSelfie: false,
+    hasBack: false,
   },
   checks: [
     { code: 'name_match', level: 'ok', message: 'Le nom saisi correspond au nom du compte.' },
@@ -88,11 +87,11 @@ describe('KycReview', () => {
       'déjà utilisé',
     );
     expect(root(fixture).querySelector('img[alt="Photo de l\'établissement"]')).toBeTruthy();
-    // The absent selfie cannot be opened.
-    const selfie = [...root(fixture).querySelectorAll('button')].find((b) =>
-      b.textContent?.includes('Selfie'),
+    // A missing document cannot be opened.
+    const back = [...root(fixture).querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Verso'),
     );
-    expect(selfie?.disabled).toBe(true);
+    expect(back?.disabled).toBe(true);
   });
 
   it('opens a document through an authorised blob request and revokes it when closed', async () => {

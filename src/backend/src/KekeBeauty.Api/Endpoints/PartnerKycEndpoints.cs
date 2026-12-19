@@ -35,7 +35,7 @@ public static class PartnerKycEndpoints
             {
                 if (!Enum.TryParse<DocumentSide>(side, ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed))
                 {
-                    return ProblemResults.From(PartnerErrors.Invalid("Côté inconnu (front, back ou selfie)."));
+                    return ProblemResults.From(PartnerErrors.Invalid("Côté inconnu (front ou back)."));
                 }
 
                 if (file.Length > ImageProcessor.MaxUploadBytes)

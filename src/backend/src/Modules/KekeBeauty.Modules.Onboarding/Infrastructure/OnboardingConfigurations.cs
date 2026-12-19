@@ -16,7 +16,6 @@ public sealed class KycIdentityConfiguration : IEntityTypeConfiguration<KycIdent
         builder.Property(x => x.DocumentNumber).HasMaxLength(50).IsRequired();
         builder.Property(x => x.FrontKey).HasMaxLength(300);
         builder.Property(x => x.BackKey).HasMaxLength(300);
-        builder.Property(x => x.SelfieKey).HasMaxLength(300);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(x => x.ReviewComment).HasMaxLength(1000);
         builder.Ignore(x => x.IsEditable);

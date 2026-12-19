@@ -37,17 +37,17 @@ public sealed class RetentionMaintenance(
             .Where(k => (k.Status == KycStatus.Approved || k.Status == KycStatus.Rejected)
                 && k.ReviewedAt != null && k.ReviewedAt < cutoff
                 && k.DocumentsPurgedAt == null
-                && (k.FrontKey != null || k.BackKey != null || k.SelfieKey != null))
+                && (k.FrontKey != null || k.BackKey != null))
             .ToListAsync(ct);
 
         foreach (var identity in due)
         {
-            foreach (var key in new[] { identity.FrontKey, identity.BackKey, identity.SelfieKey }.Where(k => k is not null))
+            foreach (var key in new[] { identity.FrontKey, identity.BackKey }.Where(k => k is not null))
             {
                 await storage.DeleteAsync(StorageBuckets.PrivateKyc, key!, ct);
             }
 
-            identity.FrontKey = identity.BackKey = identity.SelfieKey = null;
+            identity.FrontKey = identity.BackKey = null;
             identity.DocumentsPurgedAt = now;
         }
 
