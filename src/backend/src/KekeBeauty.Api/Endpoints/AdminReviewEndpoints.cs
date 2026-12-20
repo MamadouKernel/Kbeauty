@@ -13,6 +13,7 @@ public static class AdminReviewEndpoints
     public const string AdminSupportPolicy = "AdminSupport";
     public const string AdminModerationPolicy = "AdminModeration";
     public const string AdminFinancePolicy = "AdminFinance";
+    public const string PayoutApproverPolicy = "PayoutApprover";
     public const string AdminConfigPolicy = "AdminConfig";
 
     public static IEndpointRouteBuilder MapAdminReviewEndpoints(this IEndpointRouteBuilder app)

@@ -14,6 +14,7 @@ import { formatMoney } from '../../../core/format/format';
 import {
   TeamService,
   type CollaboratorOwed,
+  type TeamInvitation,
   type TeamMember,
 } from '../../../core/team/team.service';
 
@@ -85,13 +86,17 @@ import {
         <p class="eyebrow">Équipe</p>
         <h1>Équipe et <em>commissions</em></h1>
         <p class="hint">
-          Une collaboratrice se connecte avec son propre compte Keke Beauty et voit uniquement ses
-          rendez-vous. Elle doit d'abord créer un compte client.
+          Une collaboratrice reçoit une invitation par e-mail et la accepte depuis son propre compte
+          Keke Beauty ; elle ne voit alors que ses rendez-vous. Si elle n'a pas encore de compte, elle
+          doit d'abord s'inscrire avec la même adresse.
         </p>
       </div>
 
       @if (error()) {
         <p class="form-error" role="alert">{{ error() }}</p>
+      }
+      @if (message()) {
+        <p class="badge" data-tone="ok" role="status">{{ message() }}</p>
       }
 
       @if (members.hasValue()) {
@@ -155,6 +160,27 @@ import {
         <p role="status">Chargement…</p>
       }
 
+      @if (invitations.hasValue() && invitations.value().length > 0) {
+        <section aria-labelledby="pending" class="card">
+          <h2 id="pending">Invitations en attente</h2>
+          @for (i of invitations.value(); track i.id) {
+            <div class="row">
+              <p>
+                {{ i.email }} <span class="meta">· valable jusqu'au {{ dateOf(i.expiresAt) }}</span>
+              </p>
+              <button
+                class="btn btn-ghost btn-sm"
+                type="button"
+                [disabled]="busy()"
+                (click)="cancelInvitation(i)"
+              >
+                Annuler l'invitation
+              </button>
+            </div>
+          }
+        </section>
+      }
+
       @if (commissions.hasValue()) {
         <section aria-labelledby="gains" class="card">
           <h2 id="gains">Commissions · 30 derniers jours</h2>
@@ -209,9 +235,6 @@ import {
             votre solde Keke Beauty ({{ money(v.availableBalance) }} disponibles) et déduites de
             votre prochain reversement.
           </p>
-          @if (message()) {
-            <p class="badge" data-tone="ok" role="status">{{ message() }}</p>
-          }
           <div class="table-scroll" tabindex="0">
             <table>
               <thead>
@@ -308,6 +331,10 @@ export class ProTeam {
     params: () => this.id(),
     loader: ({ params }) => this.team.ownerPayouts(params),
   });
+  protected readonly invitations = resource({
+    params: () => this.id(),
+    loader: ({ params }) => this.team.invitations(params),
+  });
   protected readonly message = signal('');
 
   protected readonly totals = computed(() => {
@@ -354,6 +381,10 @@ export class ProTeam {
       : Promise.resolve();
   }
 
+  protected dateOf(iso: string): string {
+    return new Date(iso).toLocaleDateString('fr-FR');
+  }
+
   protected save(m: TeamMember): Promise<void> {
     const typed = this.emailOf(m).trim();
     // Unchanged e-mail: only the rate moves.
@@ -363,6 +394,7 @@ export class ProTeam {
         email,
         commissionPercent: this.percentOf(m),
       });
+      this.message.set(email ? `Invitation envoyée à ${email}.` : 'Commission enregistrée.');
       this.emails.update((all) => without(all, m.resourceId));
       this.percents.update((all) => without(all, m.resourceId));
     });
@@ -371,6 +403,12 @@ export class ProTeam {
   protected remove(m: TeamMember): Promise<void> {
     return confirm(`Retirer l'accès de ${m.collaboratorName ?? m.name} ?`)
       ? this.run(() => this.team.unassign(this.id(), m.resourceId))
+      : Promise.resolve();
+  }
+
+  protected cancelInvitation(invitation: TeamInvitation): Promise<void> {
+    return confirm(`Annuler l'invitation envoyée à ${invitation.email} ?`)
+      ? this.run(() => this.team.cancelInvitation(this.id(), invitation.id))
       : Promise.resolve();
   }
 
@@ -387,6 +425,7 @@ export class ProTeam {
       this.members.reload();
       this.commissions.reload();
       this.payouts.reload();
+      this.invitations.reload();
     }
   }
 }

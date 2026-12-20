@@ -89,6 +89,31 @@ describe('TeamService', () => {
 
     await pending;
   });
+
+  it('lists and cancels the pending invitations of an establishment', async () => {
+    const listed = service.invitations('e1');
+    http
+      .expectOne('/api/v1/pro/establishments/e1/team/invitations')
+      .flush([{ id: 'i1', resourceId: 'r1', email: 'awa@example.com', expiresAt: 'x' }]);
+    expect((await listed)[0].email).toBe('awa@example.com');
+
+    const cancelled = service.cancelInvitation('e1', 'i1');
+    const request = http.expectOne('/api/v1/pro/establishments/e1/team/invitations/i1');
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null);
+    await cancelled;
+  });
+
+  it('accepts an invitation with its token from the e-mail', async () => {
+    const pending = service.acceptInvitation('tok');
+
+    const request = http.expectOne('/api/v1/team/invitations/accept');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ token: 'tok' });
+    request.flush({ establishmentId: 'e1', resourceId: 'r1' });
+
+    expect((await pending).resourceId).toBe('r1');
+  });
 });
 
 describe('elapsed', () => {

@@ -7,7 +7,13 @@ using Microsoft.EntityFrameworkCore;
 namespace KekeBeauty.Infrastructure.Admin;
 
 /// <summary>Who is acting and from where, for permission checks and the audit trail (PRD ADM-06).</summary>
-public sealed record AdminContext(Guid ActorId, bool IsSuperAdmin, string? Ip);
+public sealed record AdminContext(Guid ActorId, bool IsSuperAdmin, string? Ip)
+{
+    /// <summary>The automatic jobs act under this actor: its audit rows carry an empty actor id.</summary>
+    public static AdminContext System { get; } = new(Guid.Empty, true, null);
+
+    public bool IsSystem => ActorId == Guid.Empty;
+}
 
 public sealed record PageOf<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
 

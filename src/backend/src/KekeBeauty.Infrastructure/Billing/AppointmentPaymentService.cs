@@ -97,7 +97,8 @@ public sealed class AppointmentPaymentService(
     IOptions<PaymentsOptions> payments,
     IServiceProvider services,
     TimeProvider time,
-    ILogger<AppointmentPaymentService> logger)
+    ILogger<AppointmentPaymentService> logger,
+    PayoutAlerts alerts)
 {
     /// <summary>How long a slot is held for a client who has not paid yet.</summary>
     public const int HoldMinutes = 30;
@@ -360,7 +361,8 @@ public sealed class AppointmentPaymentService(
 
         var claimed = await db.AppointmentPayments
             .Where(p => p.Id == record.Id && (p.Status == AppointmentPaymentStatus.Paid || p.Status == AppointmentPaymentStatus.RefundFailed))
-            .ExecuteUpdateAsync(set => set.SetProperty(p => p.Status, AppointmentPaymentStatus.RefundPending).SetProperty(p => p.RefundError, (string?)null), ct);
+            .ExecuteUpdateAsync(set => set.SetProperty(p => p.Status, AppointmentPaymentStatus.RefundPending)
+                .SetProperty(p => p.RefundError, (string?)null).SetProperty(p => p.RefundRetryAt, (DateTimeOffset?)null), ct);
         if (claimed == 0)
         {
             return;
@@ -370,10 +372,17 @@ public sealed class AppointmentPaymentService(
         await db.Entry(record).ReloadAsync(ct);
         var method = record.PaymentId is { } id ? await db.Payments.AsNoTracking().Where(p => p.Id == id).Select(p => p.Method).FirstOrDefaultAsync(ct) : PaymentMethod.Other;
         var operatorId = PayoutOperators.For(method);
-        var account = PhoneNumbers.ToE164(appointment.ClientPhone);
-        if (operatorId is null || account is null)
+        var phone = await RefundPhoneAsync(appointment, record.ClientUserId, ct);
+        var route = PayoutRules.RefundRouteFor(operatorId is not null, phone is not null);
+        if (route == RefundRoute.ManualOnly)
         {
-            await FailRefundAsync(record, "Remboursement manuel nécessaire (moyen de paiement ou numéro inconnu).", ct);
+            await FailRefundAsync(record, "Remboursement manuel nécessaire (moyen de paiement inconnu).", retryable: false, ct);
+            return;
+        }
+
+        if (route == RefundRoute.RetryLater)
+        {
+            await FailRefundAsync(record, "Numéro du client inconnu : nouvelle tentative automatique prévue.", retryable: true, ct);
             return;
         }
 
@@ -383,16 +392,21 @@ public sealed class AppointmentPaymentService(
         {
             var name = await db.Users.AsNoTracking().Where(u => u.Id == record.ClientUserId).Select(u => u.FirstName + " " + u.LastName).FirstAsync(ct);
             record.RefundProviderReference = await payouts.SendAsync(
-                new PayoutRequest(transactionId, operatorId, name.Trim(), account.TrimStart('+'), record.RefundAmount ?? record.Amount, "Remboursement rendez-vous Keke Beauty"), ct);
+                new PayoutRequest(transactionId, operatorId!, name.Trim(), phone!.TrimStart('+'), record.RefundAmount ?? record.Amount, "Remboursement rendez-vous Keke Beauty"), ct);
             await db.SaveChangesAsync(ct);
             await CheckRefundAsync(record, appointment, ct);
         }
         catch (PaymentGatewayException ex)
         {
             logger.LogWarning(ex, "Refund of appointment payment {Payment} could not be sent", record.Id);
-            await FailRefundAsync(record, ex.Message, ct);
+            await FailRefundAsync(record, ex.Message, retryable: true, ct);
         }
     }
+
+    /// <summary>The number a refund goes to: the one given at booking, else the client's verified phone.</summary>
+    private async Task<string?> RefundPhoneAsync(Appointment appointment, Guid clientUserId, CancellationToken ct) =>
+        PhoneNumbers.ToE164(appointment.ClientPhone)
+        ?? PhoneNumbers.ToE164(await db.Users.AsNoTracking().Where(u => u.Id == clientUserId).Select(u => u.PhoneNumber).FirstOrDefaultAsync(ct));
 
     /// <summary>Reads the state of a started refund and settles it (used right after sending and by the maintenance job).</summary>
     public async Task CheckRefundAsync(AppointmentPayment record, Appointment? appointment, CancellationToken ct)
@@ -428,16 +442,34 @@ public sealed class AppointmentPaymentService(
 
                 break;
             case PayoutState.Failed:
-                await FailRefundAsync(record, "Le transfert a été refusé par l'opérateur.", ct);
+                await FailRefundAsync(record, "Le transfert a été refusé par l'opérateur.", retryable: true, ct);
                 break;
         }
     }
 
-    private async Task FailRefundAsync(AppointmentPayment record, string error, CancellationToken ct)
+    /// <summary>
+    /// A refund that did not go through. A retryable one gets the next automatic attempt after the back-off; when the last attempt
+    /// has failed, operations are alerted once. Card refunds are not retryable: an admin refunds them.
+    /// </summary>
+    private async Task FailRefundAsync(AppointmentPayment record, string error, bool retryable, CancellationToken ct)
     {
         record.Status = AppointmentPaymentStatus.RefundFailed;
         record.RefundError = error.Length > 500 ? error[..500] : error;
+        if (retryable)
+        {
+            record.RefundAttempts++;
+            record.RefundRetryAt = PayoutRules.DelayAfter(record.RefundAttempts) is { } wait ? time.GetUtcNow().Add(wait) : null;
+        }
+
         await db.SaveChangesAsync(ct);
+        if (retryable && record.RefundAttempts == PayoutRules.MaxAttempts)
+        {
+            await alerts.RaiseAsync(
+                "Remboursement en échec",
+                $"Le remboursement de {(record.RefundAmount ?? record.Amount):N0} {record.CurrencyCode} (paiement de rendez-vous {record.Id}) a échoué {PayoutRules.MaxAttempts} fois de suite. " +
+                $"Les tentatives automatiques sont arrêtées : remboursez depuis le back-office. Dernière erreur : {record.RefundError}",
+                ct);
+        }
     }
 
     /// <summary>Back-office: tries a failed refund again.</summary>
@@ -477,6 +509,24 @@ public sealed class AppointmentPaymentService(
         Audit.Add(db, admin, time, "refund.manual", "AppointmentPayment", record.Id, new { record.Amount, reference = text });
         await db.SaveChangesAsync(ct);
         return Result.Success();
+    }
+
+    /// <summary>One pass of the maintenance job: refunds that failed and whose automatic retry is due.</summary>
+    public async Task<int> RetryDueRefundsAsync(CancellationToken ct)
+    {
+        var now = time.GetUtcNow();
+        var due = await db.AppointmentPayments.Where(p => p.Status == AppointmentPaymentStatus.RefundFailed && p.RefundRetryAt != null && p.RefundRetryAt <= now)
+            .OrderBy(p => p.RefundRetryAt).Take(100).ToListAsync(ct);
+        foreach (var record in due)
+        {
+            var appointment = await db.Appointments.FirstOrDefaultAsync(a => a.Id == record.AppointmentId, ct);
+            if (appointment is not null)
+            {
+                await RefundAsync(record, appointment, ct); // claims the refund again, so a concurrent admin retry cannot double it
+            }
+        }
+
+        return due.Count;
     }
 
     /// <summary>One pass of the maintenance job: refunds whose transfer was still pending.</summary>

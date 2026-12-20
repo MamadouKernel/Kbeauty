@@ -142,6 +142,7 @@ public static class DependencyInjection
         services.AddScoped<AgendaService>();
         services.AddScoped<CounterService>();
         services.AddScoped<PassService>();
+        services.AddScoped<TeamInvitationService>();
         services.AddScoped<TeamService>();
         services.AddScoped<CommissionService>();
         services.AddScoped<DisputeService>();
@@ -211,9 +212,15 @@ public static class DependencyInjection
 
         services.AddScoped<AppointmentPaymentService>();
         services.AddScoped<PayoutService>();
+        services.AddScoped<PayoutApprovalService>();
         services.AddScoped<PartnerFinanceService>();
         services.AddSingleton<PaymentSettlementMaintenance>();
         services.AddHostedService(provider => provider.GetRequiredService<PaymentSettlementMaintenance>());
+        services.Configure<PayoutOptions>(configuration.GetSection(PayoutOptions.SectionName));
+        services.AddScoped<PayoutSettingsService>();
+        services.AddScoped<PayoutAlerts>();
+        services.AddSingleton<PayoutRunMaintenance>();
+        services.AddHostedService(provider => provider.GetRequiredService<PayoutRunMaintenance>());
         services.AddScoped<PromoService>();
         services.AddScoped<KekeBeauty.Infrastructure.Reviews.OpinionService>();
         services.AddScoped<KekeBeauty.Infrastructure.Reviews.FavoriteService>();
@@ -222,6 +229,8 @@ public static class DependencyInjection
         services.AddHostedService(provider => provider.GetRequiredService<RetentionMaintenance>());
         services.AddSingleton<BillingMaintenance>();
         services.AddHostedService(provider => provider.GetRequiredService<BillingMaintenance>());
+        services.AddSingleton<KekeBeauty.Infrastructure.Identity.DormantAccountMaintenance>();
+        services.AddHostedService(provider => provider.GetRequiredService<KekeBeauty.Infrastructure.Identity.DormantAccountMaintenance>());
 
         return services;
     }

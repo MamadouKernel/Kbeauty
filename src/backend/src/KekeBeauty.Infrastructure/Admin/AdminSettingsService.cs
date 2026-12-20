@@ -88,6 +88,8 @@ public sealed class AppSettingsService(KekeBeautyDbContext db, IOptions<BillingO
 
     public Task<AppSettingsDto> GetAsync(CancellationToken ct) => LoadAsync(ct);
 
+    private static readonly Error PaymentSettingsForbidden = new("admin.forbidden", "Seul le super administrateur peut modifier la commission de la plateforme et les paiements en ligne.");
+
     public async Task<Result<AppSettingsDto>> UpdateAsync(AdminContext admin, AppSettingsDto input, CancellationToken ct)
     {
         var problem =
@@ -101,6 +103,13 @@ public sealed class AppSettingsService(KekeBeautyDbContext db, IOptions<BillingO
         if (problem is not null)
         {
             return Result.Failure<AppSettingsDto>(problem);
+        }
+
+        // The platform fee and the online payment switch are SuperAdmin only. An Admin may send them back unchanged (the form saves everything).
+        var current = await LoadAsync(ct);
+        if (!admin.IsSuperAdmin && (input.PlatformFeePercent != current.PlatformFeePercent || input.AppointmentPaymentsEnabled != current.AppointmentPaymentsEnabled))
+        {
+            return Result.Failure<AppSettingsDto>(PaymentSettingsForbidden);
         }
 
         var values = new Dictionary<string, string>
@@ -119,8 +128,17 @@ public sealed class AppSettingsService(KekeBeautyDbContext db, IOptions<BillingO
             [ReengagementDaysKey] = Text(input.ReengagementDays),
         };
 
-        var rows = await db.AppSettings.Where(s => AllKeys.Contains(s.Key)).ToDictionaryAsync(s => s.Key, ct);
-        var now = time.GetUtcNow();
+        await StageAsync(db, values, admin, time.GetUtcNow(), ct);
+        Audit.Add(db, admin, time, "settings.update", "Settings", Guid.Empty, input);
+        await db.SaveChangesAsync(ct);
+        return Result.Success(input);
+    }
+
+    /// <summary>Inserts or updates the given keys in <c>admin.app_settings</c>; the caller audits and saves.</summary>
+    internal static async Task StageAsync(KekeBeautyDbContext db, IReadOnlyDictionary<string, string> values, AdminContext admin, DateTimeOffset now, CancellationToken ct)
+    {
+        var keys = values.Keys.ToArray();
+        var rows = await db.AppSettings.Where(s => keys.Contains(s.Key)).ToDictionaryAsync(s => s.Key, ct);
         foreach (var (key, value) in values)
         {
             if (rows.TryGetValue(key, out var row))
@@ -134,10 +152,6 @@ public sealed class AppSettingsService(KekeBeautyDbContext db, IOptions<BillingO
                 db.AppSettings.Add(new AppSetting { Key = key, Value = value, UpdatedAt = now, UpdatedBy = admin.ActorId });
             }
         }
-
-        Audit.Add(db, admin, time, "settings.update", "Settings", Guid.Empty, input);
-        await db.SaveChangesAsync(ct);
-        return Result.Success(input);
     }
 
     private async Task<AppSettingsDto> LoadAsync(CancellationToken ct)
@@ -158,7 +172,7 @@ public sealed class AppSettingsService(KekeBeautyDbContext db, IOptions<BillingO
             !rows.TryGetValue(EmailEnabledKey, out var emailStored) || emailStored == bool.TrueString);
     }
 
-    private static int Number(Dictionary<string, string> rows, string key, int fallback, int min, int max) =>
+    internal static int Number(IReadOnlyDictionary<string, string> rows, string key, int fallback, int min, int max) =>
         rows.TryGetValue(key, out var stored)
         && int.TryParse(stored, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
         && value >= min && value <= max

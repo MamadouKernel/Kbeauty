@@ -1,16 +1,25 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   resource,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AdminApiService, AppSettings } from '../../../core/admin/admin-api.service';
+import {
+  AdminApiService,
+  AppSettings,
+  PayoutSettingsUpdate,
+} from '../../../core/admin/admin-api.service';
+import { AuthService } from '../../../core/auth/auth.service';
 import { problemMessage } from '../../../core/auth/auth.models';
 
-/** Global parameters (PRD ADM-05): sessions, retention of identity documents, reminders, channels, appointment payments. */
+/**
+ * Global parameters (PRD ADM-05): sessions, retention of identity documents, reminders, channels, appointment payments.
+ * The automatic payout block is shown to the SuperAdmin only.
+ */
 @Component({
   selector: 'app-general-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -195,6 +204,122 @@ import { problemMessage } from '../../../core/auth/auth.models';
       } @else if (settings.error()) {
         <p class="form-error" role="alert">Impossible de charger les paramètres.</p>
       }
+
+      @if (isSuperAdmin()) {
+        <form (ngSubmit)="savePayouts()" aria-labelledby="payouts-title">
+          <fieldset>
+            <legend id="payouts-title">Versements automatiques (SuperAdmin)</legend>
+            @if (payouts.hasValue()) {
+              <div class="fields">
+                <label class="field">
+                  Heure du versement quotidien (0 à 23)
+                  <input
+                    class="admin-input"
+                    type="number"
+                    name="payoutRunHour"
+                    min="0"
+                    max="23"
+                    required
+                    [(ngModel)]="payoutForm.runHour"
+                  />
+                  <small class="hint"
+                    >Heure d'Abidjan à laquelle les montants dus sont versés.</small
+                  >
+                </label>
+                <label class="field">
+                  Montant minimum par versement (XOF)
+                  <input
+                    class="admin-input"
+                    type="number"
+                    name="payoutMinimum"
+                    min="0"
+                    max="100000"
+                    required
+                    [(ngModel)]="payoutForm.minimumAmount"
+                  />
+                  <small class="hint">
+                    En dessous, le solde est reporté au versement suivant (0 à 100 000).
+                  </small>
+                </label>
+                <label class="field">
+                  Seuil d'approbation par un second administrateur (XOF)
+                  <input
+                    class="admin-input"
+                    type="number"
+                    name="payoutApprovalThreshold"
+                    min="0"
+                    max="100000000"
+                    required
+                    [(ngModel)]="payoutForm.approvalThreshold"
+                  />
+                  <small class="hint">
+                    À partir de ce montant, un reversement ou un lancement global doit être approuvé
+                    par un autre administrateur (0 à 100 000 000). 0 : tout doit être approuvé.
+                  </small>
+                </label>
+                <label class="field">
+                  Délai après la fin du rendez-vous (heures)
+                  <input
+                    class="admin-input"
+                    type="number"
+                    name="payoutRetention"
+                    min="0"
+                    max="720"
+                    required
+                    [(ngModel)]="payoutForm.retentionHours"
+                  />
+                  <small class="hint">
+                    Délai de litige avant qu'un paiement puisse être versé (0 à 720).
+                  </small>
+                </label>
+                <label class="field">
+                  E-mail des opérations
+                  <input
+                    class="admin-input"
+                    type="email"
+                    name="payoutEmail"
+                    [(ngModel)]="payoutForm.operationsEmail"
+                  />
+                  <small class="hint">
+                    Reçoit les alertes quand les tentatives automatiques sont épuisées. Vide :
+                    alerte journalisée seulement.
+                  </small>
+                </label>
+              </div>
+              <label class="check">
+                <input type="checkbox" name="payoutEnabled" [(ngModel)]="payoutForm.enabled" />
+                Versement quotidien activé
+              </label>
+              <p class="hint">
+                Décoché, le passage automatique ne verse plus rien ; les versements manuels restent
+                possibles.
+              </p>
+              <label class="field">
+                Motif de la modification (obligatoire)
+                <input
+                  class="admin-input"
+                  type="text"
+                  name="payoutReason"
+                  minlength="3"
+                  maxlength="500"
+                  required
+                  [(ngModel)]="payoutForm.reason"
+                />
+                <small class="hint">3 caractères minimum. Conservé dans le journal d'audit.</small>
+              </label>
+              <div>
+                <button type="submit" class="btn btn-primary" [disabled]="busy()">
+                  Enregistrer les versements
+                </button>
+              </div>
+            } @else if (payouts.error()) {
+              <p class="form-error" role="alert">
+                Impossible de charger les paramètres de versement.
+              </p>
+            }
+          </fieldset>
+        </form>
+      }
       @if (message(); as text) {
         <p role="status" class="badge" data-tone="ok">{{ text }}</p>
       }
@@ -226,6 +351,25 @@ export class GeneralTab {
   protected readonly message = signal<string | null>(null);
   protected readonly settings = resource({ loader: () => this.api.settings() });
 
+  private readonly auth = inject(AuthService);
+  protected readonly isSuperAdmin = computed(
+    () => this.auth.user()?.roles.includes('SuperAdmin') ?? false,
+  );
+  /** Without a SuperAdmin the params are undefined: the resource stays idle and nothing is requested. */
+  protected readonly payouts = resource({
+    params: () => (this.isSuperAdmin() ? true : undefined),
+    loader: () => this.api.payoutSettings(),
+  });
+  protected payoutForm: PayoutSettingsUpdate = {
+    runHour: 9,
+    minimumAmount: 5000,
+    retentionHours: 48,
+    operationsEmail: '',
+    enabled: true,
+    approvalThreshold: 500000,
+    reason: '',
+  };
+
   constructor() {
     effect(() => {
       const loaded = this.settings.value();
@@ -233,6 +377,36 @@ export class GeneralTab {
         this.form = { ...loaded };
       }
     });
+    effect(() => {
+      const loaded = this.payouts.value();
+      if (loaded) {
+        this.payoutForm = { ...loaded, reason: '' };
+      }
+    });
+  }
+
+  protected async savePayouts(): Promise<void> {
+    this.busy.set(true);
+    this.error.set(null);
+    this.message.set(null);
+    try {
+      const f = this.payoutForm;
+      const saved = await this.api.updatePayoutSettings({
+        runHour: Number(f.runHour),
+        minimumAmount: Number(f.minimumAmount),
+        retentionHours: Number(f.retentionHours),
+        operationsEmail: f.operationsEmail.trim(),
+        enabled: f.enabled,
+        approvalThreshold: Number(f.approvalThreshold),
+        reason: f.reason.trim(),
+      });
+      this.payoutForm = { ...saved, reason: '' };
+      this.message.set('Versements automatiques enregistrés.');
+    } catch (e) {
+      this.error.set(problemMessage(e));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected async save(): Promise<void> {

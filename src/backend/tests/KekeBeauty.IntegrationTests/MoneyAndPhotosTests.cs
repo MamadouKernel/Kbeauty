@@ -22,6 +22,8 @@ public sealed class MoneyAndPhotosTests(ApiFixture api)
 
     private sealed record Setup(UserSession Admin, Salon Salon, UserSession Client, UserSession? Staff, Guid ResourceId);
 
+    private sealed record CategoryRef(Guid Id, string Name, string Slug, string Icon);
+
     private async Task ResetSettingsAsync()
     {
         await using var scope = api.Services.CreateAsyncScope();
@@ -41,8 +43,9 @@ public sealed class MoneyAndPhotosTests(ApiFixture api)
         var admin = await TestAccounts.AdminAsync(api);
         var salon = await TestSalons.PublishAsync(api, admin, autoConfirm: true);
         var client = await TestAccounts.ClientAsync(api);
-        var settings = (await admin.Client.GetFromJsonAsync<AppSettingsDto>("/api/v1/admin/settings"))!;
-        (await admin.Client.PutAsJsonAsync("/api/v1/admin/settings", settings with { AppointmentPaymentsEnabled = onlinePayments, PlatformFeePercent = 0 })).StatusCode.Should().Be(HttpStatusCode.OK);
+        using var superAdmin = await TestAccounts.SuperAdminAsync(api); // the payment switch and the platform fee are SuperAdmin only (S4)
+        var settings = (await superAdmin.Client.GetFromJsonAsync<AppSettingsDto>("/api/v1/admin/settings"))!;
+        (await superAdmin.Client.PutAsJsonAsync("/api/v1/admin/settings", settings with { AppointmentPaymentsEnabled = onlinePayments, PlatformFeePercent = 0 })).StatusCode.Should().Be(HttpStatusCode.OK);
         (await salon.Owner.Client.PutAsJsonAsync($"/api/v1/pro/establishments/{salon.Id}/payment-settings",
             new PaymentSettingsDto("Full", 30, "wave-cote-divoire", "0700000001", "Awa Koné", true))).StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -50,9 +53,8 @@ public sealed class MoneyAndPhotosTests(ApiFixture api)
         UserSession? staff = null;
         if (withStaff)
         {
-            staff = await TestAccounts.StaffAsync(api);
-            (await salon.Owner.Client.PutAsJsonAsync($"/api/v1/pro/establishments/{salon.Id}/team/{resource.ResourceId}", new TeamAssignmentInput(staff.Email, 30)))
-                .StatusCode.Should().Be(HttpStatusCode.OK);
+            staff = await TestAccounts.ClientAsync(api);
+            await TestTeam.LinkAsync(api, salon, resource.ResourceId, staff, 30);
         }
 
         return new Setup(admin, salon, client, staff, resource.ResourceId);
@@ -123,10 +125,17 @@ public sealed class MoneyAndPhotosTests(ApiFixture api)
             (await s.Salon.Owner.Client.PutAsJsonAsync(settingsUrl, current with { LateCancelFeePercent = 101 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await s.Salon.Owner.Client.PutAsJsonAsync(settingsUrl, current with { CancelLimitMinutes = 7 * 24 * 60, LateCancelFeePercent = 30 })).StatusCode.Should().Be(HttpStatusCode.OK);
 
+            // The service price is raised from the 10 000 default: a 30 % fee of 6 000 clears the 5 000 XOF payout minimum.
+            using var anonymous = api.CreateClient();
+            var categories = (await anonymous.GetFromJsonAsync<List<CategoryRef>>("/api/v1/categories"))!;
+            (await s.Salon.Owner.Client.PutAsJsonAsync($"/api/v1/pro/establishments/{s.Salon.Id}/services/{s.Salon.ServiceHour}",
+                new { name = "Coupe longue", description = (string?)null, price = 20000, priceType = "Fixed", durationMinutes = 60, categoryId = categories.Single(c => c.Slug == "salon-de-coiffure").Id, groupId = (Guid?)null, isBookable = true, isVisible = true }))
+                .StatusCode.Should().Be(HttpStatusCode.NoContent);
+
             var booked = await BookAndPayAsync(s);
             var late = await MineAsync(s.Client, booked.Id);
             late.CanCancel.Should().BeTrue("a fee turns the refusal into a choice");
-            late.LateCancelFee.Should().Be(3000, "30 % of 10 000");
+            late.LateCancelFee.Should().Be(6000, "30 % of 20 000");
 
             var url = $"/api/v1/appointments/{booked.Id}/cancel";
             var refused = await s.Client.Client.PostAsJsonAsync(url, new CancelByClientInput(false));
@@ -138,15 +147,18 @@ public sealed class MoneyAndPhotosTests(ApiFixture api)
             (await cancelled.Content.ReadFromJsonAsync<AppointmentDto>())!.Status.Should().Be("CancelledByClient");
 
             var payment = await WithDbAsync(db => db.AppointmentPayments.AsNoTracking().SingleAsync(p => p.AppointmentId == booked.Id));
-            payment.RefundAmount.Should().Be(7000);
-            payment.RetainedNet.Should().Be(3000);
+            payment.RefundAmount.Should().Be(14000);
+            payment.RetainedNet.Should().Be(6000);
             payment.Status.ToString().Should().Be("Refunded");
-            Payouts.Sent.Should().Contain(p => p.Amount == 7000, "only the part above the fee goes back to the client");
+            Payouts.Sent.Should().Contain(p => p.Amount == 14000, "only the part above the fee goes back to the client");
 
-            (await BalanceAsync(s.Salon)).Payable.Should().Be(3000, "the fee is the salon's");
+            (await BalanceAsync(s.Salon)).Payable.Should().Be(6000, "the fee is the salon's");
+
+            // Ended more than the 48 h retention window before the payout: the manual payment is not held back by it.
+            await MakePastAsync(booked.Id, TimeSpan.FromHours(170));
             var paid = await s.Admin.Client.PostAsync($"/api/v1/admin/payouts/establishments/{s.Salon.Id}", null);
             paid.StatusCode.Should().Be(HttpStatusCode.OK, await paid.Content.ReadAsStringAsync());
-            (await paid.Content.ReadFromJsonAsync<PayoutDto>())!.Amount.Should().Be(3000);
+            (await paid.Content.ReadFromJsonAsync<PayoutDto>())!.Amount.Should().Be(6000);
         }
         finally
         {
@@ -228,6 +240,15 @@ public sealed class MoneyAndPhotosTests(ApiFixture api)
             using var stranger = await TestAccounts.PartnerAsync(api);
             (await stranger.Client.PostAsync($"{payoutUrl}/{owed.UserId}", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
             (await s.Client.Client.GetAsync("/api/v1/team/payouts")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+            // A manual payment follows the daily run's rules: the appointment is past the retention window (48 h) and the amount reaches the minimum.
+            // This test's 3 500 XOF is below the 5 000 default, so the minimum is lowered for it (ResetSettingsAsync in CleanupAsync restores it).
+            await MakePastAsync(booked.Id, TimeSpan.FromHours(170));
+            using (var superAdmin = await TestAccounts.SuperAdminAsync(api))
+            {
+                (await superAdmin.Client.PutAsJsonAsync("/api/v1/admin/settings/payouts", new { runHour = 9, minimumAmount = 0, retentionHours = 168, operationsEmail = "", enabled = true, reason = "Test du versement collaboratrice" }))
+                    .StatusCode.Should().Be(HttpStatusCode.OK);
+            }
 
             Payouts.Refuse = true;
             (await s.Salon.Owner.Client.PostAsync($"{payoutUrl}/{owed.UserId}", null)).StatusCode.Should().Be(HttpStatusCode.BadGateway);

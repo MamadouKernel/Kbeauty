@@ -748,6 +748,13 @@ export class SubscriptionPage {
   }
 
   protected async cancel(subscriptionId: string): Promise<void> {
+    if (
+      !window.confirm(
+        'Confirmer la résiliation de cet abonnement ? Il ne sera plus renouvelé. Pour le reprendre, il faudra souscrire à nouveau.',
+      )
+    ) {
+      return;
+    }
     await this.run(async () => {
       await this.billing.cancel(subscriptionId);
       this.refresh();

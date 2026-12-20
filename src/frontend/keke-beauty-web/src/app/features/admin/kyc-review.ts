@@ -359,7 +359,7 @@ export class KycReview {
 
   protected readonly decisions = DECISIONS;
   protected readonly sides = SIDES;
-  protected readonly decision = signal<Decision>('Approve');
+  protected readonly decision = signal<Decision | null>(null);
   protected readonly comment = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal('');
@@ -419,7 +419,12 @@ export class KycReview {
   }
 
   protected async decide(review: ReviewDetail): Promise<void> {
-    if (this.decision() !== 'Approve' && !this.comment().trim()) {
+    const decision = this.decision();
+    if (!decision) {
+      this.error.set('Choisissez une décision.');
+      return;
+    }
+    if (decision !== 'Approve' && !this.comment().trim()) {
       this.error.set('Un commentaire est obligatoire pour cette décision.');
       return;
     }
@@ -427,10 +432,10 @@ export class KycReview {
     this.busy.set(true);
     this.error.set('');
     try {
-      await this.reviews.decide(review.reviewId, this.decision(), this.comment());
+      await this.reviews.decide(review.reviewId, decision, this.comment());
       this.closeDocument();
       this.done.set(
-        this.decision() === 'Approve'
+        decision === 'Approve'
           ? "Dossier approuvé : l'établissement est publié et le partenaire a été prévenu."
           : 'Décision enregistrée : le partenaire a été prévenu.',
       );

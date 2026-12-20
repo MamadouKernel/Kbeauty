@@ -121,7 +121,6 @@ public sealed class ChannelService(
         ".push.apple.com",
         ".notify.windows.com",
         ".wns.windows.com",
-        "push.example",
     ];
 
     private static bool IsAllowedPushHost(Uri uri)

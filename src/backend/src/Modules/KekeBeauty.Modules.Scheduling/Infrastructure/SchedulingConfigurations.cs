@@ -134,3 +134,18 @@ public sealed class AppointmentStatusHistoryConfiguration : IEntityTypeConfigura
         builder.HasOne<Appointment>().WithMany().HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+public sealed class TeamInvitationConfiguration : IEntityTypeConfiguration<TeamInvitation>
+{
+    public void Configure(EntityTypeBuilder<TeamInvitation> builder)
+    {
+        builder.ToTable("team_invitations", "scheduling");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Email).HasMaxLength(254).IsRequired();
+        builder.Property(x => x.TokenHash).HasMaxLength(64).IsRequired();
+        builder.HasIndex(x => x.TokenHash).IsUnique();
+        builder.HasIndex(x => new { x.EstablishmentId, x.ResourceId });
+        builder.HasOne<Resource>().WithMany().HasForeignKey(x => x.ResourceId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

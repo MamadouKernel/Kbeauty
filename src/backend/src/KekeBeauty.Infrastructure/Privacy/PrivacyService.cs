@@ -126,6 +126,8 @@ public sealed class PrivacyService(KekeBeautyDbContext db, IPasswordHasher<User>
             return Result.Failure(PrivacyErrors.HasUpcomingAppointments);
         }
 
+        // All-or-nothing erasure (TR-E12): a failure part-way must not leave a half-erased account.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var identity = await db.KycIdentities.FirstOrDefaultAsync(k => k.UserId == userId, ct);
         var keys = identity is null ? [] : new[] { identity.FrontKey, identity.BackKey }.Where(k => k is not null).Select(k => k!).ToList();
         if (identity is not null)
@@ -154,6 +156,15 @@ public sealed class PrivacyService(KekeBeautyDbContext db, IPasswordHasher<User>
         await db.CollaboratorPayoutAccounts.Where(a => a.UserId == userId).ExecuteDeleteAsync(ct);
         await db.WaitlistEntries.Where(w => w.ClientUserId == userId).ExecuteDeleteAsync(ct);
         await db.ClientTechnicalNotes.Where(n => n.ClientUserId == userId).ExecuteDeleteAsync(ct);
+        await db.LoyaltyTransactions.Where(t => t.ClientUserId == userId).ExecuteDeleteAsync(ct);
+        // A gift card the person holds stays valid for the establishment; it just no longer names her (CLI-E2).
+        await db.GiftCards.Where(g => g.HolderUserId == userId)
+            .ExecuteUpdateAsync(set => set.SetProperty(g => g.HolderUserId, (Guid?)null), ct);
+
+        // Photos attached to her own reviews show her face: their rows and files go (CLI-E2). The review text stays.
+        var ownPhotos = db.ReviewPhotos.Where(p => db.Reviews.Any(r => r.Id == p.ReviewId && r.UserId == userId));
+        var reviewPhotoKeys = await ownPhotos.Select(p => new { p.StorageKey, p.ThumbKey }).ToListAsync(ct);
+        await ownPhotos.ExecuteDeleteAsync(ct);
 
         user.Anonymize(now);
         db.AuditLogs.Add(new Modules.Administration.Domain.AuditLog
@@ -166,6 +177,7 @@ public sealed class PrivacyService(KekeBeautyDbContext db, IPasswordHasher<User>
             At = now,
         });
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         foreach (var key in keys)
         {
@@ -176,6 +188,21 @@ public sealed class PrivacyService(KekeBeautyDbContext db, IPasswordHasher<User>
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // The database no longer references the file; an orphaned private object is purged with the bucket lifecycle rules.
+            }
+        }
+
+        foreach (var photo in reviewPhotoKeys)
+        {
+            foreach (var key in new[] { photo.StorageKey, photo.ThumbKey }.Where(k => k is not null))
+            {
+                try
+                {
+                    await storage.DeleteAsync(StorageBuckets.PublicMedia, key!, ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // The rows are gone; an orphaned public object is harmless and is swept by the bucket lifecycle rules.
+                }
             }
         }
 

@@ -47,12 +47,17 @@ const MIN = 3;
           [value]="text()"
           (input)="onInput($event)"
           [attr.maxlength]="max()"
-          required
+          [required]="!optional()"
           aria-describedby="reason-help"
         ></textarea>
       </label>
       <p id="reason-help" class="auth-lead">
-        {{ MIN }} à {{ max() }} caractères. Ce motif est conservé dans le journal d'audit.
+        @if (optional()) {
+          Facultatif. Si vous en saisissez un, {{ MIN }} à {{ max() }} caractères. Ce motif est
+          conservé dans le journal d'audit.
+        } @else {
+          {{ MIN }} à {{ max() }} caractères. Ce motif est conservé dans le journal d'audit.
+        }
       </p>
       @if (touched() && !valid()) {
         <p class="form-error" role="alert">Indiquez un motif d'au moins {{ MIN }} caractères.</p>
@@ -73,6 +78,8 @@ export class ReasonForm {
   readonly confirmLabel = input('Confirmer');
   readonly busy = input(false);
   readonly max = input(500);
+  /** When true, an empty reason is accepted; the minimum length only applies to typed text. */
+  readonly optional = input(false);
   readonly confirmed = output<string>();
   readonly cancelled = output<void>();
 
@@ -81,6 +88,9 @@ export class ReasonForm {
   protected readonly touched = signal(false);
   protected readonly valid = computed(() => {
     const length = this.text().trim().length;
+    if (length === 0) {
+      return this.optional();
+    }
     return length >= MIN && length <= this.max();
   });
 

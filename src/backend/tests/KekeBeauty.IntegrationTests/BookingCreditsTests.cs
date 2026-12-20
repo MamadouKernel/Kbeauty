@@ -156,10 +156,11 @@ public sealed class BookingCreditsTests(ApiFixture api)
         using var admin = await TestAccounts.AdminAsync(api);
         var salon = await TestSalons.PublishAsync(api, admin, autoConfirm: true);
         using var client = await TestAccounts.ClientAsync(api);
-        var settings = (await admin.Client.GetFromJsonAsync<AppSettingsDto>("/api/v1/admin/settings"))!;
+        using var superAdmin = await TestAccounts.SuperAdminAsync(api); // the payment switch and the platform fee are SuperAdmin only (S4)
+        var settings = (await superAdmin.Client.GetFromJsonAsync<AppSettingsDto>("/api/v1/admin/settings"))!;
         try
         {
-            (await admin.Client.PutAsJsonAsync("/api/v1/admin/settings", settings with { AppointmentPaymentsEnabled = true, PlatformFeePercent = 0 })).EnsureSuccessStatusCode();
+            (await superAdmin.Client.PutAsJsonAsync("/api/v1/admin/settings", settings with { AppointmentPaymentsEnabled = true, PlatformFeePercent = 0 })).EnsureSuccessStatusCode();
             (await salon.Owner.Client.PutAsJsonAsync($"/api/v1/pro/establishments/{salon.Id}/payment-settings",
                 new PaymentSettingsDto("Full", 30, "wave-cote-divoire", "0700000001", "Awa Koné", true))).EnsureSuccessStatusCode();
             await SaveProgramAsync(salon, 3000);

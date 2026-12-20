@@ -6,7 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideCopy, LucideShieldCheck } from '@lucide/angular';
 import { InputText } from 'primeng/inputtext';
 import { problemCode, problemMessage } from '../../../core/auth/auth.models';
-import { safeReturnUrl } from '../../../core/auth/auth.guards';
+import { defaultLandingFor, safeReturnUrl } from '../../../core/auth/auth.guards';
 import { AuthService } from '../../../core/auth/auth.service';
 
 type Phase = 'loading' | 'setup' | 'verify' | 'recovery' | 'expired';
@@ -289,7 +289,12 @@ export class TwoFactor {
 
   protected async finish(): Promise<void> {
     this.auth.clearChallenge();
-    await this.router.navigateByUrl(safeReturnUrl(this.route.snapshot.queryParamMap.get('retour')));
+    await this.router.navigateByUrl(
+      safeReturnUrl(
+        this.route.snapshot.queryParamMap.get('retour'),
+        defaultLandingFor(this.auth.user()?.roles),
+      ),
+    );
   }
 
   private async completeTrusted(): Promise<void> {

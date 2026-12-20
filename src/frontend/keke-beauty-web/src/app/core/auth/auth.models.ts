@@ -100,6 +100,10 @@ export function problemMessage(
   return firstValidation ?? body?.title ?? fallback;
 }
 
+/** Password rules shared by sign-up and password reset; the API enforces the same ones. */
+export const PASSWORD_MIN_LENGTH = 10;
+export const PASSWORD_PATTERN = /^(?=.*\p{L})(?=.*\d).+$/u;
+
 export function problemCode(error: unknown): string | undefined {
   return error instanceof HttpErrorResponse ? (error.error as ApiProblem | null)?.code : undefined;
 }

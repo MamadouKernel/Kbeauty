@@ -4,8 +4,14 @@ namespace KekeBeauty.Infrastructure.Scheduling;
 
 public sealed record TeamMemberDto(Guid ResourceId, string Name, bool IsActive, Guid? UserId, string? Email, string? CollaboratorName, decimal CommissionPercent);
 
-/// <summary>Links a resource to a collaborator's account (by e-mail) and sets the share paid on each finished service.</summary>
+/// <summary>Invites a collaborator (by e-mail) to a resource and sets the share paid on each finished service.</summary>
 public sealed record TeamAssignmentInput(string? Email, decimal CommissionPercent);
+
+public sealed record TeamInvitationDto(Guid Id, Guid ResourceId, string Email, DateTimeOffset ExpiresAt);
+
+public sealed record TeamInvitationAcceptInput(string Token);
+
+public sealed record TeamInvitationAcceptedDto(Guid EstablishmentId, Guid ResourceId);
 
 // ───────── Collaborator portal ─────────
 

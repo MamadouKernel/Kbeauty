@@ -383,6 +383,11 @@
   .brand {
     font-size: 1.25rem;
   }
+
+  /* The guest button keeps its icon and its accessible name (aria-label); the wordmark and the burger need the room. */
+  .menu__trigger--guest .menu__label {
+    display: none;
+  }
 }
 
 /* Light and quiet: it closes every page, the salon and admin areas included. */

@@ -153,6 +153,13 @@ export class AdminsPage {
   }
 
   protected async revoke(id: string): Promise<void> {
+    if (
+      !window.confirm(
+        "Retirer le rôle administrateur à ce compte ? Il perdra immédiatement l'accès à l'administration.",
+      )
+    ) {
+      return;
+    }
     await this.run('Rôle administrateur retiré.', () => this.api.revokeAdmin(id));
   }
 

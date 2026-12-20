@@ -1,5 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, resource, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  resource,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../../../core/auth/auth.service';
 import { BillingService, type BillingCycle } from '../../../core/billing/billing.service';
 import {
   commitmentLabel,
@@ -99,6 +107,7 @@ import { formatMoney } from '../../../core/format/format';
           class="btn btn-sm"
           [class.btn-primary]="cycle() === 'Monthly'"
           [class.btn-ghost]="cycle() !== 'Monthly'"
+          [attr.aria-pressed]="cycle() === 'Monthly'"
           (click)="cycle.set('Monthly')"
         >
           Mensuel
@@ -108,6 +117,7 @@ import { formatMoney } from '../../../core/format/format';
           class="btn btn-sm"
           [class.btn-primary]="cycle() === 'Annual'"
           [class.btn-ghost]="cycle() !== 'Annual'"
+          [attr.aria-pressed]="cycle() === 'Annual'"
           (click)="cycle.set('Annual')"
         >
           Annuel
@@ -157,7 +167,16 @@ import { formatMoney } from '../../../core/format/format';
           }
         </div>
         <p>Résiliable à l'échéance de l'engagement. Paiement par Mobile Money ou carte.</p>
-        <a class="btn btn-primary" routerLink="/pro">Gérer mon abonnement</a>
+        @if (isPartner()) {
+          <a class="btn btn-primary" routerLink="/pro">Gérer mon abonnement</a>
+        } @else {
+          <a
+            class="btn btn-primary"
+            routerLink="/inscription"
+            [queryParams]="{ type: 'partenaire' }"
+            >Espace professionnels</a
+          >
+        }
       } @else if (plans.error()) {
         <p class="form-error" role="alert">Impossible de charger les tarifs.</p>
       } @else {
@@ -168,6 +187,10 @@ import { formatMoney } from '../../../core/format/format';
 })
 export class Pricing {
   private readonly billing = inject(BillingService);
+  private readonly auth = inject(AuthService);
+  protected readonly isPartner = computed(
+    () => this.auth.user()?.roles.includes('PartnerOwner') ?? false,
+  );
   protected readonly cycle = signal<BillingCycle>('Monthly');
   protected readonly plans = resource({ loader: () => this.billing.plans() });
 

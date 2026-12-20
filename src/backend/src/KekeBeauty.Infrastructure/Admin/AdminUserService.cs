@@ -94,7 +94,8 @@ public sealed class AdminUserService(KekeBeautyDbContext db, AuditQueryService a
         }
 
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
-        if (user is null)
+        // An erased account (RGPD) cannot be reactivated or changed from the back-office (SA-E3).
+        if (user is null || user.DeletedAt is not null)
         {
             return Result.Failure(AdminErrors.UserNotFound);
         }
@@ -166,6 +167,12 @@ public sealed class AdminUserService(KekeBeautyDbContext db, AuditQueryService a
         if (user is null)
         {
             return Result.Failure<AdminUserDto>(AdminErrors.UserNotFound);
+        }
+
+        // Separation of duties: an account that runs a salon cannot also review that salon's KYC file (AD-E2).
+        if (user.Roles.Contains(AppRoles.PartnerOwner) || await db.Establishments.AnyAsync(e => e.OwnerUserId == user.Id, ct))
+        {
+            return Result.Failure<AdminUserDto>(AdminErrors.Invalid("Un compte qui gère un établissement ne peut pas recevoir de rôle administrateur."));
         }
 
         if (user.Roles.Any(r => AdminRoles.Contains(r)))

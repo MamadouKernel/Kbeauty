@@ -95,9 +95,11 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Storage:Provider", "Memory");
         builder.UseSetting("Scheduling:MaintenanceEnabled", "false");
         builder.UseSetting("Billing:MaintenanceEnabled", "false");
+        builder.UseSetting("Payouts:MaintenanceEnabled", "false");
         builder.UseSetting("Retention:MaintenanceEnabled", "false");
         builder.UseSetting("Reminders:MaintenanceEnabled", "false");
         builder.UseSetting("Reengagement:MaintenanceEnabled", "false");
+        builder.UseSetting("Identity:InactivityMaintenanceEnabled", "false");
         builder.UseSetting("WeeklyRecap:MaintenanceEnabled", "false");
         builder.UseSetting("RateLimits:GiftCardCodesPerMinute", "100000");
         builder.UseSetting("Settlements:MaintenanceEnabled", "false");

@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { AdminApiService } from '../../core/admin/admin-api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { formatMoney } from '../../core/format/format';
+import { adminSectionsFor } from './admin-sections';
 import { AdminTrendsSection } from './trends/trends-section';
 
 /** Landing page of the back-office: analytical KPI dashboard (#32) and one card per section. */
@@ -139,22 +140,24 @@ import { AdminTrendsSection } from './trends/trends-section';
             </ul>
           </article>
 
-          <article class="kpi-box">
-            <h2>Abonnements & Finances</h2>
-            <div class="kpi-main">{{ money(d.monthlyRecurringRevenue, d.currencyCode) }} MRR</div>
-            <ul class="kpi-list">
-              <li>
-                <span>Abonnements actifs / essai</span>
-                <strong>{{ d.activeSubscriptions }} / {{ d.trialingSubscriptions }}</strong>
-              </li>
-              <li>
-                <span>Abonnements impayés</span> <strong>{{ d.pastDueSubscriptions }}</strong>
-              </li>
-              <li>
-                <span>Litiges ouverts</span> <strong>{{ d.openDisputes }}</strong>
-              </li>
-            </ul>
-          </article>
+          @if (canSeeFinance()) {
+            <article class="kpi-box">
+              <h2>Abonnements & Finances</h2>
+              <div class="kpi-main">{{ money(d.monthlyRecurringRevenue, d.currencyCode) }} MRR</div>
+              <ul class="kpi-list">
+                <li>
+                  <span>Abonnements actifs / essai</span>
+                  <strong>{{ d.activeSubscriptions }} / {{ d.trialingSubscriptions }}</strong>
+                </li>
+                <li>
+                  <span>Abonnements impayés</span> <strong>{{ d.pastDueSubscriptions }}</strong>
+                </li>
+                <li>
+                  <span>Litiges ouverts</span> <strong>{{ d.openDisputes }}</strong>
+                </li>
+              </ul>
+            </article>
+          }
 
           <article class="kpi-box">
             <h2>Communauté et qualité</h2>
@@ -174,6 +177,15 @@ import { AdminTrendsSection } from './trends/trends-section';
             </ul>
           </article>
         </section>
+      } @else if (dashboard.error()) {
+        <p class="form-error" role="alert">
+          Impossible de charger les indicateurs.
+          <button type="button" class="btn btn-ghost btn-sm" (click)="dashboard.reload()">
+            Réessayer
+          </button>
+        </p>
+      } @else {
+        <p role="status">Chargement…</p>
       }
 
       <app-admin-trends />
@@ -197,6 +209,12 @@ export class AdminHome {
   protected money(amount: number, currency: string): string {
     return formatMoney(amount, currency);
   }
+
+  /** Paths the signed-in user may open: the same table as the navigation (admin-sections.ts). */
+  private readonly visiblePaths = computed(
+    () => new Set(adminSectionsFor(this.user()?.roles).map((s) => s.path)),
+  );
+  protected readonly canSeeFinance = computed(() => this.visiblePaths().has('/admin/finances'));
 
   protected readonly cards = computed(() => {
     const sections = [
@@ -241,15 +259,13 @@ export class AdminHome {
         text: 'Formules, catégories, zones et messages.',
       },
       { path: '/admin/journal', title: 'Journal d’audit', text: 'Qui a fait quoi, quand et d’où.' },
-    ];
-    if (this.user()?.roles.includes('SuperAdmin')) {
-      sections.push({
+      {
         path: '/admin/administrateurs',
         title: 'Administrateurs',
         text: 'Nommer ou retirer un administrateur.',
-      });
-    }
+      },
+    ];
 
-    return sections;
+    return sections.filter((c) => this.visiblePaths().has(c.path));
   });
 }

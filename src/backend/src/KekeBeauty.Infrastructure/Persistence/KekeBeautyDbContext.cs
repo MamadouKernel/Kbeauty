@@ -46,6 +46,7 @@ public sealed class KekeBeautyDbContext(DbContextOptions<KekeBeautyDbContext> op
     public DbSet<Resource> Resources => Set<Resource>();
     public DbSet<ResourceServiceLink> ResourceServiceLinks => Set<ResourceServiceLink>();
     public DbSet<TimeOff> TimeOffs => Set<TimeOff>();
+    public DbSet<TeamInvitation> TeamInvitations => Set<TeamInvitation>();
     public DbSet<ClientTechnicalNote> ClientTechnicalNotes => Set<ClientTechnicalNote>();
     public DbSet<Dispute> Disputes => Set<Dispute>();
     public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
@@ -57,6 +58,7 @@ public sealed class KekeBeautyDbContext(DbContextOptions<KekeBeautyDbContext> op
     public DbSet<WeeklyRecapLog> WeeklyRecapLogs => Set<WeeklyRecapLog>();
     public DbSet<TipPayment> TipPayments => Set<TipPayment>();
     public DbSet<CollaboratorPayout> CollaboratorPayouts => Set<CollaboratorPayout>();
+    public DbSet<EstablishmentCredit> EstablishmentCredits => Set<EstablishmentCredit>();
     public DbSet<CollaboratorPayoutAccount> CollaboratorPayoutAccounts => Set<CollaboratorPayoutAccount>();
     public DbSet<ReviewPhoto> ReviewPhotos => Set<ReviewPhoto>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
@@ -75,6 +77,7 @@ public sealed class KekeBeautyDbContext(DbContextOptions<KekeBeautyDbContext> op
     public DbSet<PaymentWebhookEvent> PaymentWebhookEvents => Set<PaymentWebhookEvent>();
     public DbSet<AppointmentPayment> AppointmentPayments => Set<AppointmentPayment>();
     public DbSet<Payout> Payouts => Set<Payout>();
+    public DbSet<PayoutApprovalRequest> PayoutApprovalRequests => Set<PayoutApprovalRequest>();
     public DbSet<InvoiceCounter> InvoiceCounters => Set<InvoiceCounter>();
     public DbSet<KycIdentity> KycIdentities => Set<KycIdentity>();
     public DbSet<EstablishmentReview> EstablishmentReviews => Set<EstablishmentReview>();

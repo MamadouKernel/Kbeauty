@@ -105,7 +105,7 @@ public sealed class PartnerFinanceService(
             .OrderByDescending(p => p.CreatedAt)
             .Select(p => new PayoutDto(
                 p.Id, p.EstablishmentId, est.Name, p.Amount, p.CurrencyCode, p.Operator,
-                PhoneNumbers.Mask(p.Account), p.Status.ToString(), p.Error, p.CreatedAt, p.CompletedAt))
+                PhoneNumbers.Mask(p.Account), p.Status.ToString(), p.Error, p.CreatedAt, p.CompletedAt, p.CreditAmount))
             .ToListAsync(ct);
 
         var paidRows = transactions.Where(t => t.Status == "Completed" || t.OnSitePaidMethod != null || t.OnlinePaidAmount > 0).ToList();
@@ -217,7 +217,7 @@ public sealed class PartnerFinanceService(
         var shortRef = $"KB-RDV-{a.Id.ToString("N")[..8].ToUpperInvariant()}";
         var pdf = InvoicePdf.BuildAppointmentReceipt(
             shortRef, row.EstablishmentName, clientName, resourceName, a.StartsAt, lines,
-            a.TotalPrice, a.TipAmount, a.CurrencyCode, methodLabel, a.ServicePaidReference,
+            a.TotalPrice, a.TipIsDeclared ? 0m : a.TipAmount, a.CurrencyCode, methodLabel, a.ServicePaidReference,
             a.LoyaltyDiscount, a.GiftCardAmount);
         return Result.Success((pdf, $"{shortRef}.pdf"));
     }
@@ -242,7 +242,7 @@ public sealed class PartnerFinanceService(
         var p = row.Payout;
         var dto = new PayoutDto(
             p.Id, p.EstablishmentId, row.EstablishmentName, p.Amount, p.CurrencyCode, p.Operator,
-            PhoneNumbers.Mask(p.Account), p.Status.ToString(), p.Error, p.CreatedAt, p.CompletedAt);
+            PhoneNumbers.Mask(p.Account), p.Status.ToString(), p.Error, p.CreatedAt, p.CompletedAt, p.CreditAmount);
         var shortRef = $"KB-PAY-{p.Id.ToString("N")[..8].ToUpperInvariant()}";
         return Result.Success((InvoicePdf.BuildPayoutReceipt(dto, row.EstablishmentName), $"{shortRef}.pdf"));
     }
@@ -298,7 +298,7 @@ public sealed class PartnerFinanceService(
                 netOnline,
                 a.ServicePaidMethod,
                 a.ServicePaidReference,
-                a.TipAmount,
+                a.TipIsDeclared ? 0m : a.TipAmount,
                 commission,
                 a.CurrencyCode,
                 a.GiftCardAmount,

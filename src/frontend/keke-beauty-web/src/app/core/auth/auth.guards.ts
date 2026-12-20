@@ -11,10 +11,18 @@ export const authGuard: CanActivateFn = (_route, state) => {
   );
 };
 
+/** Home page for a signed-in user: pure salon staff go to their planning, everyone else to their space. */
+export function defaultLandingFor(roles: readonly string[] | null | undefined): string {
+  const isStaffOnly = !!roles?.includes('PartnerStaff') && !roles.includes('PartnerOwner');
+  return isStaffOnly ? '/equipe' : '/mon-espace';
+}
+
 /** Sign-in/sign-up pages are pointless for someone already signed in. */
 export const guestGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
-  return !auth.isAuthenticated() || inject(Router).createUrlTree(['/compte']);
+  return (
+    !auth.isAuthenticated() || inject(Router).createUrlTree([defaultLandingFor(auth.user()?.roles)])
+  );
 };
 
 /** Role-restricted areas (e.g. /pro, /admin later). Mirrors, never replaces, server-side authorization. */
@@ -29,7 +37,10 @@ export const roleGuard =
   };
 
 /** Only same-site absolute paths are accepted as post-login destinations (prevents open redirects). */
-export function safeReturnUrl(candidate: string | null | undefined, fallback = '/compte'): string {
+export function safeReturnUrl(
+  candidate: string | null | undefined,
+  fallback = '/mon-espace',
+): string {
   return candidate && candidate.startsWith('/') && !candidate.startsWith('//')
     ? candidate
     : fallback;

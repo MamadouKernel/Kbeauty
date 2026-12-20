@@ -116,13 +116,7 @@
       <ul class="cat-grid">
         @for (category of categories.value(); track category.id) {
           <li>
-            <button
-              type="button"
-              class="cat-card"
-              [class.is-selected]="selectedSlug() === category.slug"
-              [attr.aria-pressed]="selectedSlug() === category.slug"
-              (click)="toggle(category.slug)"
-            >
+            <button type="button" class="cat-card" (click)="browse(category.slug)">
               <span class="cat-card__icon"><app-category-icon [name]="category.icon" /></span>
               <span>{{ category.name }}</span>
             </button>
@@ -155,6 +149,13 @@
           <li class="featured-skeleton"></li>
         }
       </ul>
+    } @else if (featured.error()) {
+      <p class="form-error" role="alert">
+        Les adresses du moment sont indisponibles pour le moment.
+        <button type="button" class="btn btn-ghost btn-sm" (click)="featured.reload()">
+          Réessayer
+        </button>
+      </p>
     }
   </div>
 </section>

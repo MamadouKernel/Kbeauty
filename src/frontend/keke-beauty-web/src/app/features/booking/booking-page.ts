@@ -577,7 +577,13 @@ function isCreditRefusal(error: unknown): boolean {
                   <div class="actions">
                     <button class="btn btn-primary" type="submit" [disabled]="busy() || pricing()">
                       <svg lucideCalendarCheck aria-hidden="true"></svg>
-                      {{ busy() ? 'Envoi…' : 'Envoyer ma demande' }}
+                      {{
+                        busy()
+                          ? 'Envoi…'
+                          : depositRequired()
+                            ? 'Confirmer et payer'
+                            : 'Envoyer ma demande'
+                      }}
                     </button>
                   </div>
                 </form>
@@ -632,6 +638,10 @@ export class BookingPage {
   protected readonly credits = signal<AppliedCredits | null>(null);
   /** Never send the booking while the price with the reward or the card is still unknown. */
   protected readonly pricing = computed(() => this.credits()?.quote === null);
+  /** The server asks for a deposit to hold the slot: the button then leads to the payment. */
+  protected readonly depositRequired = computed(
+    () => this.credits()?.quote?.payment?.kind === 'Deposit',
+  );
   private readonly creditsPicker = viewChild(BookingCredits);
   protected readonly confirmation = signal<Appointment | null>(null);
   protected readonly busy = signal(false);

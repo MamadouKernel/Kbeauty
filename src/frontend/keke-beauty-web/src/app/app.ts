@@ -16,6 +16,7 @@ import {
   LucideCalendarDays,
   LucideChevronDown,
   LucideCircleUserRound,
+  LucideHeart,
   LucideLayoutDashboard,
   LucideLayoutGrid,
   LucideLogIn,
@@ -51,6 +52,7 @@ type Menu = 'account' | 'mobile';
     LucideCalendarDays,
     LucideChevronDown,
     LucideCircleUserRound,
+    LucideHeart,
     LucideLayoutDashboard,
     LucideLayoutGrid,
     LucideLogIn,
@@ -101,6 +103,9 @@ export class App {
   protected readonly isStaff = computed(
     () => this.auth.user()?.roles.includes('PartnerStaff') ?? false,
   );
+
+  /** Salon staff without an owner role: their tab bar leads to the planning instead of the bookings. */
+  protected readonly isStaffOnly = computed(() => this.isStaff() && !this.isPartner());
 
   protected readonly initial = computed(
     () => this.auth.user()?.firstName.charAt(0).toUpperCase() ?? '',

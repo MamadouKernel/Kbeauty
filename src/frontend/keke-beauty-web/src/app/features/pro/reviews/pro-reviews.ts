@@ -126,15 +126,15 @@ import { StarRating } from '../../../shared/star-rating/star-rating';
                       #box
                       maxlength="600"
                       placeholder="Remerciez, répondez avec courtoisie : votre réponse est publique."
-                      [value]="draft()"
-                      (input)="draft.set(box.value)"
+                      [value]="draftFor(review.id)"
+                      (input)="setDraft(review.id, box.value)"
                     ></textarea>
                   </label>
                   <div>
                     <button
                       type="submit"
                       class="btn btn-primary btn-sm"
-                      [disabled]="busy() || draft().trim().length === 0"
+                      [disabled]="busy() || draftFor(review.id).trim().length === 0"
                     >
                       Publier ma réponse
                     </button>
@@ -171,13 +171,22 @@ export class ProReviews {
     loader: ({ params }) => this.reviews.ofEstablishment(params, 1),
   });
   protected readonly editing = signal<string | null>(null);
-  protected readonly draft = signal('');
+  /** Reply drafts keyed by review id, so text typed for one review never shows under another. */
+  protected readonly drafts = signal<Record<string, string>>({});
   protected readonly busy = signal(false);
   protected readonly error = signal('');
 
+  protected draftFor(reviewId: string): string {
+    return this.drafts()[reviewId] ?? '';
+  }
+
+  protected setDraft(reviewId: string, text: string): void {
+    this.drafts.update((all) => ({ ...all, [reviewId]: text }));
+  }
+
   protected edit(reviewId: string, current: string): void {
     this.editing.set(reviewId);
-    this.draft.set(current);
+    this.setDraft(reviewId, current);
   }
 
   protected async send(event: Event, reviewId: string): Promise<void> {
@@ -185,9 +194,9 @@ export class ProReviews {
     this.busy.set(true);
     this.error.set('');
     try {
-      await this.reviews.reply(reviewId, this.draft());
+      await this.reviews.reply(reviewId, this.draftFor(reviewId));
       this.editing.set(null);
-      this.draft.set('');
+      this.setDraft(reviewId, '');
       this.page.reload();
     } catch (error) {
       this.error.set(problemMessage(error));

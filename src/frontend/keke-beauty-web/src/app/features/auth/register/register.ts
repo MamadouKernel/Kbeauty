@@ -17,7 +17,12 @@ import {
 } from '@lucide/angular';
 import { InputText } from 'primeng/inputtext';
 import { Password } from 'primeng/password';
-import { AccountRole, problemMessage } from '../../../core/auth/auth.models';
+import {
+  AccountRole,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_PATTERN,
+  problemMessage,
+} from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 
 @Component({
@@ -344,8 +349,8 @@ export class Register {
       '',
       [
         Validators.required,
-        Validators.minLength(10),
-        Validators.pattern(/^(?=.*\p{L})(?=.*\d).+$/u),
+        Validators.minLength(PASSWORD_MIN_LENGTH),
+        Validators.pattern(PASSWORD_PATTERN),
       ],
     ],
     confirmPassword: ['', [Validators.required]],

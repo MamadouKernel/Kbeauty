@@ -22,8 +22,9 @@ public sealed class PaymentSettlementMaintenance(
     {
         await using var scope = scopes.CreateAsyncScope();
         var refunds = await scope.ServiceProvider.GetRequiredService<AppointmentPaymentService>().CheckPendingRefundsAsync(ct);
+        var retried = await scope.ServiceProvider.GetRequiredService<AppointmentPaymentService>().RetryDueRefundsAsync(ct);
         var payouts = await scope.ServiceProvider.GetRequiredService<PayoutService>().CheckPendingAsync(ct);
         var collaborators = await scope.ServiceProvider.GetRequiredService<CollaboratorPayoutService>().CheckPendingAsync(ct);
-        return refunds + payouts + collaborators;
+        return refunds + retried + payouts + collaborators;
     }
 }

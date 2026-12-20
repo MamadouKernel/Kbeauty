@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace KekeBeauty.Infrastructure.Scheduling;
 
 /// <summary>Team side of the establishment: the owner links collaborators, the collaborator runs the day (portal, timer, technical notes).</summary>
-public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time)
+public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time, TeamInvitationService invitations)
 {
     public const decimal MaxCommissionPercent = 100m;
     public const int MaxNoteLength = 2000;
@@ -23,8 +23,6 @@ public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time)
     public static readonly TimeSpan MinDuration = TimeSpan.FromMinutes(1);
 
     private static readonly Error MemberNotFound = new("team.not_found", "Collaboratrice introuvable.");
-    private static readonly Error UnknownAccount = new("team.account_not_found", "Aucun compte avec cette adresse e-mail : la collaboratrice doit d'abord créer un compte.");
-    private static readonly Error NotEligible = new("team.not_eligible", "Ce compte ne peut pas devenir collaboratrice (propriétaire, administrateur ou compte suspendu).");
     private static readonly Error ClientNotFound = new("client.not_found", "Cliente introuvable dans cet établissement.");
 
     // ───────── Owner ─────────
@@ -49,7 +47,7 @@ public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time)
         }).ToList());
     }
 
-    /// <summary>Gives a resource its collaborator account and commission rate; an empty e-mail only changes the rate.</summary>
+    /// <summary>Sets the commission rate; an e-mail also sends that person an invitation. The account is only linked when she accepts it.</summary>
     public async Task<Result<TeamMemberDto>> AssignAsync(Guid ownerId, Guid establishmentId, Guid resourceId, TeamAssignmentInput input, CancellationToken ct)
     {
         if (!await Owns(ownerId, establishmentId, ct))
@@ -70,34 +68,16 @@ public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time)
 
         resource.CommissionPercent = decimal.Round(input.CommissionPercent, 2);
         var email = input.Email?.Trim().ToLowerInvariant();
-        Guid? replaced = null;
         if (!string.IsNullOrEmpty(email))
         {
-            var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email && u.DeletedAt == null, ct);
-            if (user is null)
+            var invited = await invitations.InviteAsync(resource, email, ct);
+            if (!invited.IsSuccess)
             {
-                return Result.Failure<TeamMemberDto>(UnknownAccount);
-            }
-
-            if (user.Status != UserStatus.Active || user.Roles.Any(role => role == AppRoles.PartnerOwner || AppRoles.AllAdminRoles.Contains(role)))
-            {
-                return Result.Failure<TeamMemberDto>(NotEligible);
-            }
-
-            replaced = resource.UserId is { } old && old != user.Id ? old : null;
-            resource.UserId = user.Id;
-            if (!user.Roles.Contains(AppRoles.PartnerStaff))
-            {
-                user.SetRoles(user.Roles.Append(AppRoles.PartnerStaff));
+                return Result.Failure<TeamMemberDto>(invited.Error);
             }
         }
 
         await db.SaveChangesAsync(ct);
-        if (replaced is { } previous)
-        {
-            await DropStaffRoleIfUnusedAsync(previous, ct);
-        }
-
         return Result.Success((await ListAsync(ownerId, establishmentId, ct)).Value.First(m => m.ResourceId == resourceId));
     }
 
@@ -223,7 +203,8 @@ public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time)
         }
 
         var finished = time.GetUtcNow();
-        if (appointment.StartedAt is not { } startedAt || appointment.FinishedAt is not null || finished - startedAt < MinDuration)
+        // Only a treatment still in progress (Confirmed) can be finished: a cancelled, absent or completed one cannot (PS-E1).
+        if (appointment.Status != AppointmentStatus.Confirmed || appointment.StartedAt is not { } startedAt || appointment.FinishedAt is not null || finished - startedAt < MinDuration)
         {
             return Result.Failure<TeamAppointmentDto>(SchedulingErrors.InvalidTransition);
         }

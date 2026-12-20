@@ -78,6 +78,10 @@
                   <span class="menu__icon"><svg lucideCalendarDays aria-hidden="true"></svg></span>
                   Mes rendez-vous
                 </a>
+                <a class="menu__item" role="menuitem" routerLink="/compte/favoris">
+                  <span class="menu__icon"><svg lucideHeart aria-hidden="true"></svg></span>
+                  Mes favoris
+                </a>
                 <a class="menu__item" role="menuitem" routerLink="/compte/fidelite">
                   <span class="menu__icon"><svg lucideSparkles aria-hidden="true"></svg></span>
                   Fidélité et cartes cadeaux
@@ -120,7 +124,7 @@
             <button
               type="button"
               class="menu__trigger menu__trigger--guest"
-              aria-label="Rejoindre"
+              aria-label="Connexion"
               data-menu-trigger="account"
               aria-haspopup="menu"
               [attr.aria-expanded]="openMenu() === 'account'"
@@ -128,7 +132,7 @@
               (click)="toggle('account')"
             >
               <svg lucideCircleUserRound class="menu__lead" aria-hidden="true"></svg>
-              <span class="menu__label">Rejoindre</span>
+              <span class="menu__label">Connexion</span>
               <svg lucideChevronDown class="menu__chevron" aria-hidden="true"></svg>
             </button>
 
@@ -212,6 +216,12 @@
           <svg lucideBriefcaseBusiness aria-hidden="true"></svg>
           Professionnels
         </a>
+        @if (auth.user()) {
+          <a routerLink="/compte/favoris">
+            <svg lucideHeart aria-hidden="true"></svg>
+            Mes favoris
+          </a>
+        }
         @if (isStaff()) {
           <a routerLink="/equipe">
             <svg lucideLayoutDashboard aria-hidden="true"></svg>
@@ -275,13 +285,20 @@
     <svg lucideMap aria-hidden="true"></svg>
     Carte
   </a>
-  <!-- Signed out, the guard of the page sends the visitor to the sign-in page and brings them back. -->
-  <a routerLink="/compte/rendez-vous" routerLinkActive="is-active">
-    <svg lucideCalendarDays aria-hidden="true"></svg>
-    Mes RDV
-  </a>
+  @if (isStaffOnly()) {
+    <a routerLink="/equipe" routerLinkActive="is-active">
+      <svg lucideLayoutDashboard aria-hidden="true"></svg>
+      Planning
+    </a>
+  } @else {
+    <!-- Signed out, the guard of the page sends the visitor to the sign-in page and brings them back. -->
+    <a routerLink="/compte/rendez-vous" routerLinkActive="is-active">
+      <svg lucideCalendarDays aria-hidden="true"></svg>
+      Mes RDV
+    </a>
+  }
   <a
-    [routerLink]="auth.user() ? '/compte' : '/connexion'"
+    [routerLink]="auth.user() ? '/mon-espace' : '/connexion'"
     routerLinkActive="is-active"
     [routerLinkActiveOptions]="{ exact: true }"
   >
@@ -308,11 +325,13 @@
         <ul>
           <li><a routerLink="/" fragment="categories">Catégories</a></li>
           <li><a routerLink="/" fragment="comment-ca-marche">Comment ça marche</a></li>
-          <li>
-            <a routerLink="/inscription" [queryParams]="{ type: 'partenaire' }"
-              >Espace professionnels</a
-            >
-          </li>
+          @if (!isPartner()) {
+            <li>
+              <a routerLink="/inscription" [queryParams]="{ type: 'partenaire' }"
+                >Espace professionnels</a
+              >
+            </li>
+          }
         </ul>
       </nav>
 

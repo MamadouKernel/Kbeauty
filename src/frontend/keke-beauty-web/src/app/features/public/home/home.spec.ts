@@ -70,15 +70,17 @@ describe('Home', () => {
     expect(names).toEqual(['Salon de coiffure', 'Espace spa', 'Onglerie']);
   });
 
-  it('toggles the pressed state when a category is picked twice', async () => {
+  it('opens the directory filtered on the category when a card is clicked', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await respondWithCategories();
-    const spa = el.querySelectorAll<HTMLButtonElement>('button.cat-card')[1];
 
-    spa.click();
-    await eventually(() => expect(spa.getAttribute('aria-pressed')).toBe('true'));
+    el.querySelectorAll<HTMLButtonElement>('button.cat-card')[1].click();
 
-    spa.click();
-    await eventually(() => expect(spa.getAttribute('aria-pressed')).toBe('false'));
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(['/etablissements'], {
+        queryParams: { categorie: 'espace-spa' },
+      }),
+    );
   });
 
   it('offers a retry when categories fail to load', async () => {

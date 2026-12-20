@@ -56,6 +56,12 @@ public static class TeamEndpoints
                 Results.Ok(await service.MineAsync(user.UserId(), ct)))
             .Produces<MyPayoutsView>();
 
+        // Not under the Staff group: the invitee is not a collaborator yet, accepting the invitation is what makes her one.
+        app.MapPost("/api/v1/team/invitations/accept", async (TeamInvitationAcceptInput input, ClaimsPrincipal user, TeamInvitationService service, CancellationToken ct) =>
+                Respond(await service.AcceptAsync(user.UserId(), input.Token, ct)))
+            .WithTags("Team").RequireAuthorization()
+            .Produces<TeamInvitationAcceptedDto>().ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+
         return app;
     }
 
@@ -75,6 +81,14 @@ public static class TeamEndpoints
 
         group.MapDelete(team + "/{resourceId:guid}", async (Guid id, Guid resourceId, ClaimsPrincipal user, TeamService service, CancellationToken ct) =>
                 PartnerEndpoints.NoContentOr(await service.UnassignAsync(user.UserId(), id, resourceId, ct)))
+            .Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapGet(team + "/invitations", async (Guid id, ClaimsPrincipal user, TeamInvitationService service, CancellationToken ct) =>
+                Respond(await service.PendingAsync(user.UserId(), id, ct)))
+            .Produces<IReadOnlyList<TeamInvitationDto>>().ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapDelete(team + "/invitations/{invitationId:guid}", async (Guid id, Guid invitationId, ClaimsPrincipal user, TeamInvitationService service, CancellationToken ct) =>
+                PartnerEndpoints.NoContentOr(await service.CancelAsync(user.UserId(), id, invitationId, ct)))
             .Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapGet("/establishments/{id:guid}/commissions", async (Guid id, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, ClaimsPrincipal user, CommissionService service, CancellationToken ct) =>

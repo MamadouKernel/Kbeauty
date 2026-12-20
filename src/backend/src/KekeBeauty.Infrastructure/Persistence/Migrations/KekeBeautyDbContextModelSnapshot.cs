@@ -370,6 +370,10 @@ namespace KekeBeauty.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("refund_amount");
 
+                    b.Property<int>("RefundAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("refund_attempts");
+
                     b.Property<string>("RefundError")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -379,6 +383,10 @@ namespace KekeBeauty.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)")
                         .HasColumnName("refund_provider_reference");
+
+                    b.Property<DateTimeOffset?>("RefundRetryAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refund_retry_at");
 
                     b.Property<string>("RefundTransactionId")
                         .HasMaxLength(60)
@@ -568,6 +576,60 @@ namespace KekeBeauty.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_collaborator_payout_accounts_user_id");
 
                     b.ToTable("collaborator_payout_accounts", "billing");
+                });
+
+            modelBuilder.Entity("KekeBeauty.Modules.Billing.Domain.EstablishmentCredit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("CollaboratorPayoutId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("collaborator_payout_id");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<Guid?>("ConsumedByPayoutId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consumed_by_payout_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("DebitedPayoutId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("debited_payout_id");
+
+                    b.Property<Guid>("EstablishmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("establishment_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id")
+                        .HasName("pk_establishment_credits");
+
+                    b.HasIndex("CollaboratorPayoutId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_establishment_credits_collaborator_payout_id");
+
+                    b.HasIndex("EstablishmentId", "ConsumedByPayoutId")
+                        .HasDatabaseName("ix_establishment_credits_establishment_id_consumed_by_payout_id");
+
+                    b.ToTable("establishment_credits", "billing");
                 });
 
             modelBuilder.Entity("KekeBeauty.Modules.Billing.Domain.Invoice", b =>
@@ -823,6 +885,11 @@ namespace KekeBeauty.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<decimal>("CreditAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("credit_amount");
+
                     b.Property<string>("CurrencyCode")
                         .IsRequired()
                         .HasMaxLength(3)
@@ -878,6 +945,75 @@ namespace KekeBeauty.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_payouts_establishment_id_created_at");
 
                     b.ToTable("payouts", "billing");
+                });
+
+            modelBuilder.Entity("KekeBeauty.Modules.Billing.Domain.PayoutApprovalRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<Guid?>("EstablishmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("establishment_id");
+
+                    b.Property<string>("ForceReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("force_reason");
+
+                    b.Property<bool>("Forced")
+                        .HasColumnType("boolean")
+                        .HasColumnName("forced");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_payout_approval_requests");
+
+                    b.HasIndex("EstablishmentId", "Status")
+                        .HasDatabaseName("ix_payout_approval_requests_establishment_id_status");
+
+                    b.HasIndex("Status", "RequestedAt")
+                        .HasDatabaseName("ix_payout_approval_requests_status_requested_at");
+
+                    b.ToTable("payout_approval_requests", "billing");
                 });
 
             modelBuilder.Entity("KekeBeauty.Modules.Billing.Domain.Plan", b =>
@@ -2302,6 +2438,14 @@ namespace KekeBeauty.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(255)")
                         .HasColumnName("google_subject");
 
+                    b.Property<DateTimeOffset?>("InactivityWarnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("inactivity_warned_at");
+
+                    b.Property<DateTimeOffset?>("LastActivityAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_activity_at");
+
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -2873,6 +3017,10 @@ namespace KekeBeauty.Infrastructure.Persistence.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("tip_amount");
+
+                    b.Property<bool>("TipIsDeclared")
+                        .HasColumnType("boolean")
+                        .HasColumnName("tip_is_declared");
 
                     b.Property<decimal>("TotalPrice")
                         .HasPrecision(12, 2)
@@ -3544,6 +3692,64 @@ namespace KekeBeauty.Infrastructure.Persistence.Migrations
                     b.ToTable("resource_services", "scheduling");
                 });
 
+            modelBuilder.Entity("KekeBeauty.Modules.Scheduling.Domain.TeamInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
+                    b.Property<Guid>("EstablishmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("establishment_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_team_invitations");
+
+                    b.HasIndex("ResourceId")
+                        .HasDatabaseName("ix_team_invitations_resource_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_team_invitations_token_hash");
+
+                    b.HasIndex("EstablishmentId", "ResourceId")
+                        .HasDatabaseName("ix_team_invitations_establishment_id_resource_id");
+
+                    b.ToTable("team_invitations", "scheduling");
+                });
+
             modelBuilder.Entity("KekeBeauty.Modules.Scheduling.Domain.TimeOff", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4035,6 +4241,16 @@ namespace KekeBeauty.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_resource_services_resources_resource_id");
+                });
+
+            modelBuilder.Entity("KekeBeauty.Modules.Scheduling.Domain.TeamInvitation", b =>
+                {
+                    b.HasOne("KekeBeauty.Modules.Scheduling.Domain.Resource", null)
+                        .WithMany()
+                        .HasForeignKey("ResourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_team_invitations_resources_resource_id");
                 });
 
             modelBuilder.Entity("KekeBeauty.Modules.Scheduling.Domain.TimeOff", b =>

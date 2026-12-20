@@ -94,25 +94,31 @@ public sealed class BackofficeTests(ApiFixture api)
         using var otherSuper = await TestAccounts.SuperAdminAsync(api);
         using var admin = await TestAccounts.AdminAsync(api);
         using var partner = await TestAccounts.PartnerAsync(api);
+        using var client = await TestAccounts.ClientAsync(api);
 
-        (await admin.Client.PostAsJsonAsync($"{Admin}/admins", new { email = partner.Email })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await admin.Client.PostAsJsonAsync($"{Admin}/admins", new { email = client.Email })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await superAdmin.Client.PostAsJsonAsync($"{Admin}/admins", new { email = "nobody@example.com" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         // The address was never proved (no reset link, no Google): refused until it is.
-        (await superAdmin.Client.PostAsJsonAsync($"{Admin}/admins", new { email = partner.Email })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        await WithDbAsync(db => db.Users.Where(u => u.Email == partner.Email).ExecuteUpdateAsync(set => set.SetProperty(u => u.EmailConfirmed, true)));
+        (await superAdmin.Client.PostAsJsonAsync($"{Admin}/admins", new { email = client.Email })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        await WithDbAsync(db => db.Users.Where(u => u.Email == client.Email).ExecuteUpdateAsync(set => set.SetProperty(u => u.EmailConfirmed, true)));
 
-        var granted = await superAdmin.Client.PostAsJsonAsync($"{Admin}/admins", new { email = partner.Email });
+        var granted = await superAdmin.Client.PostAsJsonAsync($"{Admin}/admins", new { email = client.Email });
         granted.StatusCode.Should().Be(HttpStatusCode.OK);
         (await granted.Content.ReadFromJsonAsync<AdminUserDto>())!.Roles.Should().Contain("Admin");
-        (await superAdmin.Client.PostAsJsonAsync($"{Admin}/admins", new { email = partner.Email })).StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await superAdmin.Client.GetFromJsonAsync<List<AdminUserDto>>($"{Admin}/admins"))!.Select(a => a.Id).Should().Contain(partner.UserId);
+        (await superAdmin.Client.PostAsJsonAsync($"{Admin}/admins", new { email = client.Email })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await superAdmin.Client.GetFromJsonAsync<List<AdminUserDto>>($"{Admin}/admins"))!.Select(a => a.Id).Should().Contain(client.UserId);
+
+        // A salon owner cannot be promoted to admin, since she could then review her own salon (AD-E2).
+        await WithDbAsync(db => db.Users.Where(u => u.Email == partner.Email).ExecuteUpdateAsync(set => set.SetProperty(u => u.EmailConfirmed, true)));
+        var partnerGrant = await superAdmin.Client.PostAsJsonAsync($"{Admin}/admins", new { email = partner.Email });
+        partnerGrant.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         (await superAdmin.Client.DeleteAsync($"{Admin}/admins/{superAdmin.UserId}")).StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await superAdmin.Client.DeleteAsync($"{Admin}/admins/{otherSuper.UserId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await superAdmin.Client.DeleteAsync($"{Admin}/admins/{partner.UserId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await UserAsync(superAdmin, partner.UserId)).Roles.Should().NotContain("Admin");
-        (await superAdmin.Client.DeleteAsync($"{Admin}/admins/{partner.UserId}")).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await superAdmin.Client.DeleteAsync($"{Admin}/admins/{client.UserId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await UserAsync(superAdmin, client.UserId)).Roles.Should().NotContain("Admin");
+        (await superAdmin.Client.DeleteAsync($"{Admin}/admins/{client.UserId}")).StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
 
     // ───────── Moderation (ADM-02) ─────────

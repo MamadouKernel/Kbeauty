@@ -56,6 +56,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/booking/booking-page').then((m) => m.BookingPage),
   },
   {
+    path: 'mon-espace',
+    title: 'Mon espace — Keke Beauty',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/account/my-home').then((m) => m.MyHome),
+  },
+  {
     path: 'compte/rendez-vous',
     title: 'Mes rendez-vous — Keke Beauty',
     canActivate: [authGuard],
@@ -121,6 +127,14 @@ export const routes: Routes = [
     title: 'Mon planning — Keke Beauty',
     canActivate: [authGuard, roleGuard('PartnerStaff')],
     loadComponent: () => import('./features/team/team-portal').then((m) => m.TeamPortal),
+  },
+  {
+    // Link sent by e-mail; signed-out visitors go through sign-in and come back with the token.
+    path: 'team/invitation',
+    title: 'Invitation à rejoindre une équipe — Keke Beauty',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/team/team-invitation-accept').then((m) => m.TeamInvitationAccept),
   },
   {
     path: 'pro',
@@ -283,6 +297,7 @@ export const routes: Routes = [
       {
         path: 'journal',
         title: 'Journal d’audit — Keke Beauty',
+        canActivate: [roleGuard('Admin', 'SuperAdmin')],
         loadComponent: () => import('./features/admin/audit-page').then((m) => m.AuditPage),
       },
       {

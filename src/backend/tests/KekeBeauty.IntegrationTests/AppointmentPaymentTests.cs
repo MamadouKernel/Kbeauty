@@ -72,8 +72,9 @@ public sealed class AppointmentPaymentTests(ApiFixture api)
         var admin = await TestAccounts.AdminAsync(api);
         var salon = await TestSalons.PublishAsync(api, admin, autoConfirm);
         var client = await TestAccounts.ClientAsync(api);
-        var current = (await admin.Client.GetFromJsonAsync<AppSettingsDto>("/api/v1/admin/settings"))!;
-        (await admin.Client.PutAsJsonAsync("/api/v1/admin/settings", current with { AppointmentPaymentsEnabled = true, PlatformFeePercent = feePercent })).StatusCode.Should().Be(HttpStatusCode.OK);
+        using var superAdmin = await TestAccounts.SuperAdminAsync(api); // the payment switch and the platform fee are SuperAdmin only (S4)
+        var current = (await superAdmin.Client.GetFromJsonAsync<AppSettingsDto>("/api/v1/admin/settings"))!;
+        (await superAdmin.Client.PutAsJsonAsync("/api/v1/admin/settings", current with { AppointmentPaymentsEnabled = true, PlatformFeePercent = feePercent })).StatusCode.Should().Be(HttpStatusCode.OK);
         await ConfigureAsync(salon, mode, percent);
         return (admin, salon, client);
     }
@@ -401,7 +402,8 @@ public sealed class AppointmentPaymentTests(ApiFixture api)
             // Nothing to pay before the appointment has taken place.
             (await admin.Client.PostAsync($"/api/v1/admin/payouts/establishments/{salon.Id}", null)).StatusCode.Should().Be(HttpStatusCode.Conflict);
 
-            await MakePastAsync(booked.Id, TimeSpan.FromHours(3));
+            // Ended more than the 7-day retention window before the payout: the manual payment pays only what is past it.
+            await MakePastAsync(booked.Id, TimeSpan.FromHours(170));
             await api.Services.GetRequiredService<AppointmentMaintenance>().RunOnceAsync(CancellationToken.None);
             (await salon.Owner.Client.GetFromJsonAsync<PartnerPaymentsView>($"/api/v1/pro/establishments/{salon.Id}/payments"))!.Balance.Payable.Should().Be(9000);
 
@@ -434,7 +436,8 @@ public sealed class AppointmentPaymentTests(ApiFixture api)
             var start = TestSalons.NextOpenDay(api);
             var booked = await BookAsync(client, salon, start);
             await PayAsync(TransactionOf(booked));
-            await MakePastAsync(booked.Id, TimeSpan.FromHours(3));
+            // Ended more than the 7-day retention window before the payout, so that the manual payment is not held back.
+            await MakePastAsync(booked.Id, TimeSpan.FromHours(170));
             await api.Services.GetRequiredService<AppointmentMaintenance>().RunOnceAsync(CancellationToken.None);
 
             Payouts.Refuse = true;

@@ -224,7 +224,7 @@ public sealed class AdminFinanceService(
     }
 
     /// <summary>Succeeded payments of the period as CSV (RFC 4180, UTF-8), one line per payment.</summary>
-    public async Task<Result<string>> PaymentsCsvAsync(DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct)
+    public async Task<Result<string>> PaymentsCsvAsync(AdminContext admin, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct)
     {
         var (start, end, problem) = Range(from, to);
         if (problem is not null)
@@ -257,6 +257,10 @@ public sealed class AdminFinanceService(
                 Cell(r.ProviderTransactionId),
             })).Append("\r\n");
         }
+
+        // Exporting payment data is itself audited (AD-E7): who took it, when, for which period, and how many rows.
+        Audit.Add(db, admin, time, "finance.payments_export", "Payment", Guid.Empty, new { from = start, to = end, rows = rows.Count });
+        await db.SaveChangesAsync(ct);
 
         return Result.Success(csv.ToString());
     }

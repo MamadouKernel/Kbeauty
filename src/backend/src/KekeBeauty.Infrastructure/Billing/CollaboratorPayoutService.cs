@@ -1,4 +1,5 @@
 using System.Globalization;
+using KekeBeauty.Infrastructure.Admin;
 using KekeBeauty.Infrastructure.Partner;
 using KekeBeauty.Infrastructure.Persistence;
 using KekeBeauty.Infrastructure.Scheduling;
@@ -69,7 +70,9 @@ public sealed class CollaboratorPayoutService(
     PayoutService establishmentPayouts,
     NotificationService notifications,
     TimeProvider time,
-    ILogger<CollaboratorPayoutService> logger)
+    ILogger<CollaboratorPayoutService> logger,
+    PayoutSettingsService payoutSettings,
+    PayoutAlerts alerts)
 {
     private sealed record CommissionRow(Guid AppointmentId, decimal Amount, bool NeedsSnapshot);
 
@@ -175,7 +178,65 @@ public sealed class CollaboratorPayoutService(
     /// <summary>Pays one collaborator what she is owed in this establishment, by mobile money.</summary>
     public async Task<Result<CollaboratorPayoutDto>> PayAsync(Guid ownerId, Guid establishmentId, Guid userId, CancellationToken ct)
     {
-        var establishment = await PartnerSupport.OwnedBy(db, ownerId, establishmentId).AsNoTracking().FirstOrDefaultAsync(ct);
+        if (!await PartnerSupport.OwnedBy(db, ownerId, establishmentId).AnyAsync(ct))
+        {
+            return Result.Failure<CollaboratorPayoutDto>(PartnerErrors.NotFound);
+        }
+
+        // Same rules as the daily run (retention window, minimum, open disputes). No SuperAdmin override for collaborators.
+        var settings = await payoutSettings.GetAsync(ct);
+        if (!settings.Enabled)
+        {
+            return Result.Failure<CollaboratorPayoutDto>(PayoutErrors.Disabled);
+        }
+
+        var policy = PayoutRules.Automatic(settings.MinimumAmount, settings.RetentionHours, time.GetUtcNow());
+        return await PayCoreAsync(ownerId, establishmentId, userId, policy, ct);
+    }
+
+    /// <summary>
+    /// The daily run: pays every collaborator with a payment account what she is owed in each establishment she worked for, when it is past the
+    /// retention window, not in back-off and at least the minimum. Idempotent, like the establishment run: claimed services and tips are never paid twice.
+    /// </summary>
+    public async Task<PayoutRunReport> RunDueAsync(CancellationToken ct)
+    {
+        var settings = await payoutSettings.GetAsync(ct);
+        var policy = PayoutRules.Automatic(settings.MinimumAmount, settings.RetentionHours, time.GetUtcNow());
+        var userIds = await db.CollaboratorPayoutAccounts.AsNoTracking().Select(a => a.UserId).ToListAsync(ct);
+
+        int payouts = 0, skipped = 0;
+        decimal total = 0;
+        foreach (var userId in userIds)
+        {
+            foreach (var establishmentId in await EstablishmentsOfAsync(userId, ct))
+            {
+                var attempts = await AttemptsAsync(establishmentId, userId, ct);
+                if (!PayoutRules.IsDue(attempts, time.GetUtcNow()))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                var result = await PayCoreAsync(null, establishmentId, userId, policy, ct);
+                if (result.IsSuccess)
+                {
+                    payouts++;
+                    total += result.Value.Amount;
+                }
+                else
+                {
+                    skipped++;
+                }
+            }
+        }
+
+        return new PayoutRunReport(payouts, total, skipped);
+    }
+
+    /// <summary>Pays one collaborator what she is owed in one establishment. <paramref name="policy"/> is set by the daily run and by the manual payment.</summary>
+    private async Task<Result<CollaboratorPayoutDto>> PayCoreAsync(Guid? createdBy, Guid establishmentId, Guid userId, AutomaticPolicy? policy, CancellationToken ct)
+    {
+        var establishment = await db.Establishments.AsNoTracking().FirstOrDefaultAsync(e => e.Id == establishmentId, ct);
         if (establishment is null)
         {
             return Result.Failure<CollaboratorPayoutDto>(PartnerErrors.NotFound);
@@ -190,12 +251,18 @@ public sealed class CollaboratorPayoutService(
         // One money movement per establishment at a time: the balance read below is the one the advance is taken from.
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await EstablishmentLock.AcquireAsync(db, establishmentId, ct);
-        var owed = await OwedAsync(establishmentId, userId, ct);
-        var available = (await establishmentPayouts.BalanceAsync(establishmentId, ct)).Payable;
+        var owed = await OwedAsync(establishmentId, userId, ct, policy?.EndedBefore);
+        var available = (await establishmentPayouts.BalanceAsync(establishmentId, ct, policy?.EndedBefore)).Payable;
         var rows = Fit(owed.Commissions, available);
         if (rows.Count == 0 && owed.TipIds.Count == 0)
         {
             return Result.Failure<CollaboratorPayoutDto>(CollaboratorPayoutErrors.NothingDue);
+        }
+
+        // Below the minimum nothing is claimed: returning disposes the transaction and the amount carries over to the next run.
+        if (policy is { } automatic && !PayoutRules.MeetsMinimum(rows.Sum(r => r.Amount) + owed.TipTotal, automatic.Minimum))
+        {
+            return Result.Failure<CollaboratorPayoutDto>(PayoutErrors.BelowMinimum);
         }
 
         // Claim first, so that two clicks can never pay the same service or tip twice.
@@ -212,7 +279,7 @@ public sealed class CollaboratorPayoutService(
             AccountName = account.AccountName,
             Provider = gateway.Provider,
             TransactionId = transactionId,
-            CreatedBy = ownerId,
+            CreatedBy = createdBy,
             CreatedAt = time.GetUtcNow(),
         };
         var payoutId = payout.Id;
@@ -238,6 +305,11 @@ public sealed class CollaboratorPayoutService(
         payout.TipAmount = await db.TipPayments.Where(t => t.CollaboratorPayoutId == payoutId).SumAsync(t => t.Amount, ct);
         payout.Amount = payout.CommissionAmount + payout.TipAmount;
         db.CollaboratorPayouts.Add(payout);
+        if (createdBy is null && policy is not null)
+        {
+            Audit.Add(db, AdminContext.System, time, "collaborator_payout.create", "CollaboratorPayout", payoutId, new { establishmentId, userId, payout.Amount });
+        }
+
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
@@ -313,7 +385,11 @@ public sealed class CollaboratorPayoutService(
         }
     }
 
-    /// <summary>A payout that failed gives its services and tips back, so that the next payout includes them.</summary>
+    /// <summary>
+    /// A payout that failed gives its services and tips back, so that the next payout includes them. A collaborator transfer nets no advance
+    /// itself: the advance links point at establishment payouts, which the establishment's release handles. This row's own link is kept.
+    /// A refusal of an advance already netted by a succeeded establishment payout owes that establishment a credit.
+    /// </summary>
     private async Task ReleaseAsync(CollaboratorPayout payout, string error, CancellationToken ct)
     {
         payout.Status = PayoutStatus.Failed;
@@ -321,13 +397,38 @@ public sealed class CollaboratorPayoutService(
         payout.CompletedAt = time.GetUtcNow();
         await db.Appointments.Where(a => a.CollaboratorPayoutId == payout.Id).ExecuteUpdateAsync(set => set.SetProperty(a => a.CollaboratorPayoutId, (Guid?)null), ct);
         await db.TipPayments.Where(t => t.CollaboratorPayoutId == payout.Id).ExecuteUpdateAsync(set => set.SetProperty(t => t.CollaboratorPayoutId, (Guid?)null), ct);
-        await db.CollaboratorPayouts.Where(c => c.Id == payout.Id).ExecuteUpdateAsync(set => set.SetProperty(c => c.SettledAgainstPayoutId, (Guid?)null), ct);
+        await EstablishmentCredits.RecordRefusedAsync(db, time, payout, ct);
         await db.SaveChangesAsync(ct);
+        await AlertIfExhaustedAsync(payout, ct);
+    }
+
+    private async Task<List<PayoutAttempt>> AttemptsAsync(Guid establishmentId, Guid userId, CancellationToken ct) =>
+        await db.CollaboratorPayouts.AsNoTracking().Where(p => p.EstablishmentId == establishmentId && p.UserId == userId)
+            .OrderByDescending(p => p.CreatedAt).Take(PayoutRules.MaxAttempts)
+            .Select(p => new PayoutAttempt(p.Status, p.CompletedAt ?? p.CreatedAt)).ToListAsync(ct);
+
+    /// <summary>The last automatic attempt failed: operations are told once, when the failure count reaches the limit.</summary>
+    private async Task AlertIfExhaustedAsync(CollaboratorPayout payout, CancellationToken ct)
+    {
+        var recent = await db.CollaboratorPayouts.AsNoTracking().Where(p => p.EstablishmentId == payout.EstablishmentId && p.UserId == payout.UserId)
+            .OrderByDescending(p => p.CreatedAt).Take(PayoutRules.MaxAttempts + 1)
+            .Select(p => new PayoutAttempt(p.Status, p.CompletedAt ?? p.CreatedAt)).ToListAsync(ct);
+        if (PayoutRules.TrailingFailures(recent) != PayoutRules.MaxAttempts)
+        {
+            return;
+        }
+
+        await alerts.RaiseAsync(
+            "Versement collaboratrice en échec",
+            $"Le versement de {payout.Amount:N0} {payout.CurrencyCode} (collaboratrice {payout.UserId}, établissement {payout.EstablishmentId}) a échoué {PayoutRules.MaxAttempts} fois de suite. " +
+            $"Les tentatives automatiques sont arrêtées : vérifiez le compte de paiement puis relancez depuis le back-office. Dernière erreur : {payout.Error}",
+            ct);
     }
 
     // ───────── What is owed ─────────
 
-    private async Task<OwedItems> OwedAsync(Guid establishmentId, Guid userId, CancellationToken ct)
+    /// <summary>What she is owed here. With <paramref name="endedBefore"/> (daily run only) services and tips of appointments that ended later are left out.</summary>
+    private async Task<OwedItems> OwedAsync(Guid establishmentId, Guid userId, CancellationToken ct, DateTimeOffset? endedBefore = null)
     {
         var services = await (from a in db.Appointments.AsNoTracking()
                               join r in db.Resources.AsNoTracking() on a.ResourceId equals r.Id
@@ -335,6 +436,7 @@ public sealed class CollaboratorPayoutService(
                                  && (a.Status == AppointmentStatus.Completed || (a.Status == AppointmentStatus.Confirmed && a.FinishedAt != null))
                                  && (a.CommissionUserId == userId || (a.CommissionUserId == null && r.UserId == userId))
                                  && !db.Disputes.Any(d => d.AppointmentId == a.Id && d.Status == DisputeStatus.Open)
+                                 && (endedBefore == null || a.EndsAt <= endedBefore.Value)
                               orderby a.StartsAt
                               select new { a.Id, a.TotalPrice, a.CommissionAmount, r.CommissionPercent }).ToListAsync(ct);
         var commissions = services
@@ -343,7 +445,9 @@ public sealed class CollaboratorPayoutService(
             .ToList();
 
         var tips = await db.TipPayments.AsNoTracking()
-            .Where(t => t.EstablishmentId == establishmentId && t.CollaboratorUserId == userId && t.Status == TipPaymentStatus.Paid && t.CollaboratorPayoutId == null)
+            .Where(t => t.EstablishmentId == establishmentId && t.CollaboratorUserId == userId && t.Status == TipPaymentStatus.Paid && t.CollaboratorPayoutId == null
+                && !db.Disputes.Any(d => d.AppointmentId == t.AppointmentId && d.Status == DisputeStatus.Open)
+                && (endedBefore == null || db.Appointments.Any(a => a.Id == t.AppointmentId && a.EndsAt <= endedBefore.Value)))
             .Select(t => new { t.Id, t.Amount }).ToListAsync(ct);
         return new OwedItems(commissions, tips.Select(t => t.Id).ToList(), tips.Sum(t => t.Amount));
     }

@@ -27,6 +27,9 @@ public enum UserStatus
 {
     Active,
     Suspended,
+
+    /// <summary>Deactivated after a long inactivity. Reversible: the right password signs the person back in.</summary>
+    Dormant,
 }
 
 public sealed class User : Entity
@@ -81,6 +84,12 @@ public sealed class User : Entity
 
     /// <summary>Set when the account was erased on the owner's request; the row remains for referential integrity only.</summary>
     public DateTimeOffset? DeletedAt { get; private set; }
+
+    /// <summary>Last successful sign-in or session refresh, throttled (see <see cref="RecordActivity"/>). Null until the first one.</summary>
+    public DateTimeOffset? LastActivityAt { get; private set; }
+
+    /// <summary>When the "your account will be deactivated" notice was sent for the current period of inactivity.</summary>
+    public DateTimeOffset? InactivityWarnedAt { get; private set; }
 
     public static User Register(string email, string firstName, string lastName, string role, bool emailConfirmed, DateTimeOffset now) => new()
     {
@@ -218,6 +227,37 @@ public sealed class User : Entity
     public void Suspend() => Status = UserStatus.Suspended;
 
     public void Reactivate() => Status = UserStatus.Active;
+
+    /// <summary>
+    /// Records a sign-in or a session refresh. Written at most once a day so that a busy session does not write on every refresh.
+    /// A dormant account that signs in again is active once more, and its inactivity notice starts over.
+    /// </summary>
+    public void RecordActivity(DateTimeOffset now)
+    {
+        if (Status == UserStatus.Dormant)
+        {
+            Status = UserStatus.Active;
+        }
+
+        if (LastActivityAt is { } last && now - last < TimeSpan.FromDays(1))
+        {
+            return;
+        }
+
+        LastActivityAt = now;
+        InactivityWarnedAt = null;
+    }
+
+    /// <summary>Deactivates an active account after inactivity. Reversible through <see cref="RecordActivity"/>.</summary>
+    public void MarkDormant()
+    {
+        if (Status == UserStatus.Active)
+        {
+            Status = UserStatus.Dormant;
+        }
+    }
+
+    public void MarkInactivityWarned(DateTimeOffset now) => InactivityWarnedAt = now;
 
     /// <summary>Replaces the whole list so that change tracking sees the new value.</summary>
     public void SetRoles(IEnumerable<string> roles) => Roles = roles.Distinct().ToList();

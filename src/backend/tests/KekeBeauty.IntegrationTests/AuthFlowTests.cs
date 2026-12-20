@@ -474,24 +474,18 @@ public sealed partial class AuthFlowTests(ApiFixture api)
     }
 
     [Fact]
-    public async Task Google_sign_in_creates_a_confirmed_client_account_without_a_second_factor()
+    public async Task Google_sign_in_never_creates_an_account()
     {
         using var client = api.CreateClient();
         var email = NewEmail();
 
-        var login = await client.PostAsJsonAsync("/api/v1/auth/google", new GoogleLoginRequest(FakeGoogleVerifier.TokenFor(email, "Awa", "Koné")));
+        // Accounts are created by e-mail sign-up only: an unknown Google address is refused and nothing is created (TR-E1).
+        var refused = await client.PostAsJsonAsync("/api/v1/auth/google", new GoogleLoginRequest(FakeGoogleVerifier.TokenFor(email, "Awa", "Koné")));
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("auth.signup_by_email_required");
 
-        login.StatusCode.Should().Be(HttpStatusCode.OK);
-        var challenge = await Json<ChallengeResponse>(login);
-        // A Google account is a plain client: no second factor, the session opens with the follow-up call.
-        challenge.Status.Should().Be(ChallengeStatus.PasswordOnly);
-
-        var complete = await client.PostAsJsonAsync("/api/v1/auth/complete-login", new ChallengeRequest(challenge.ChallengeToken));
-        complete.StatusCode.Should().Be(HttpStatusCode.OK);
-        var session = await Json<AuthResponse>(complete);
-        session.User.Email.Should().Be(email);
-        session.User.Roles.Should().Equal("Client");
-        session.User.TwoFactorEnabled.Should().BeFalse();
+        var unknown = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, "Passe-test-1234"));
+        unknown.StatusCode.Should().NotBe(HttpStatusCode.OK);
     }
 
     [Fact]

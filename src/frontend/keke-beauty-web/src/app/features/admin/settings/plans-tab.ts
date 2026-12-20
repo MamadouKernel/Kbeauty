@@ -447,6 +447,13 @@ export class PlansTab {
     if (!plan.id) {
       return;
     }
+    if (
+      !window.confirm(
+        `Supprimer la formule « ${plan.name} » ? Elle ne sera plus proposée aux établissements. Cette action ne peut pas être annulée.`,
+      )
+    ) {
+      return;
+    }
     this.busy.set(true);
     this.error.set(null);
     this.message.set(null);

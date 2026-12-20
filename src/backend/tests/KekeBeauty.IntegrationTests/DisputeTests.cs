@@ -50,8 +50,9 @@ public sealed class DisputeTests(ApiFixture api)
         var admin = await TestAccounts.AdminAsync(api);
         var salon = await TestSalons.PublishAsync(api, admin, autoConfirm: true);
         var client = await TestAccounts.ClientAsync(api);
-        var current = (await admin.Client.GetFromJsonAsync<AppSettingsDto>("/api/v1/admin/settings"))!;
-        (await admin.Client.PutAsJsonAsync("/api/v1/admin/settings", current with { AppointmentPaymentsEnabled = true, PlatformFeePercent = 0 })).StatusCode.Should().Be(HttpStatusCode.OK);
+        using var superAdmin = await TestAccounts.SuperAdminAsync(api); // the payment switch and the platform fee are SuperAdmin only (S4)
+        var current = (await superAdmin.Client.GetFromJsonAsync<AppSettingsDto>("/api/v1/admin/settings"))!;
+        (await superAdmin.Client.PutAsJsonAsync("/api/v1/admin/settings", current with { AppointmentPaymentsEnabled = true, PlatformFeePercent = 0 })).StatusCode.Should().Be(HttpStatusCode.OK);
         (await salon.Owner.Client.PutAsJsonAsync($"/api/v1/pro/establishments/{salon.Id}/payment-settings",
             new PaymentSettingsDto("Full", 30, "wave-cote-divoire", "0700000001", "Awa Koné", true))).StatusCode.Should().Be(HttpStatusCode.OK);
         return (admin, salon, client);

@@ -117,6 +117,7 @@ describe('Header menus', () => {
     expect(labels).toEqual([
       'Mon compte',
       'Mes rendez-vous',
+      'Mes favoris',
       'Fidélité et cartes cadeaux',
       'Mon espace pro',
       'Se déconnecter',

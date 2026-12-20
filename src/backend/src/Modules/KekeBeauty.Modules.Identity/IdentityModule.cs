@@ -157,6 +157,8 @@ public static class IdentityModule
             .AddPolicy("AdminSupport", policy => policy.RequireRole(AppRoles.SuperAdmin, AppRoles.Admin, AppRoles.AdminSupport))
             .AddPolicy("AdminModeration", policy => policy.RequireRole(AppRoles.SuperAdmin, AppRoles.Admin, AppRoles.AdminKyc, AppRoles.AdminSupport))
             .AddPolicy("AdminFinance", policy => policy.RequireRole(AppRoles.SuperAdmin, AppRoles.Admin, AppRoles.AdminAccountant))
+            // The second person of a payout approval: a plain Admin requests, but cannot approve or reject (AD-E3).
+            .AddPolicy("PayoutApprover", policy => policy.RequireRole(AppRoles.SuperAdmin, AppRoles.AdminAccountant))
             .AddPolicy("AdminConfig", policy => policy.RequireRole(AppRoles.SuperAdmin, AppRoles.Admin))
             .AddPolicy("SuperAdmin", policy => policy.RequireRole(AppRoles.SuperAdmin));
 

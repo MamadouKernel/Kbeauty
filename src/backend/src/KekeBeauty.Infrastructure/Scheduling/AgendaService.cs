@@ -132,6 +132,12 @@ public sealed class AgendaService(
     public async Task<Result<PartnerAppointmentDto>> NoShowAsync(Guid userId, Guid appointmentId, CancellationToken ct)
     {
         var appointment = await OwnedAppointmentAsync(userId, appointmentId, ct);
+        if (appointment?.StartedAt is not null)
+        {
+            // A treatment that has started was attended: it cannot be recorded as an absence (PO-E1).
+            return Result.Failure<PartnerAppointmentDto>(SchedulingErrors.Invalid("Le soin a déjà commencé : la cliente ne peut pas être déclarée absente."));
+        }
+
         if (appointment is not null && appointment.StartsAt > time.GetUtcNow())
         {
             return Result.Failure<PartnerAppointmentDto>(SchedulingErrors.Invalid("Le rendez-vous n'a pas encore commencé."));

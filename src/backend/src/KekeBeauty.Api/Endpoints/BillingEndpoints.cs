@@ -147,18 +147,18 @@ public static class BillingEndpoints
                 var result = await service.CreatePlanAsync(user.UserId(), input, ct);
                 return result.IsSuccess ? Results.Created($"/api/v1/admin/plans/{result.Value.Id}", result.Value) : ProblemResults.From(result.Error);
             })
-            .Produces<PlanDto>(StatusCodes.Status201Created).ProducesProblem(StatusCodes.Status400BadRequest);
+            .RequireAuthorization(AdminReviewEndpoints.AdminConfigPolicy).Produces<PlanDto>(StatusCodes.Status201Created).ProducesProblem(StatusCodes.Status400BadRequest);
 
         group.MapPut("/{id:guid}", async (Guid id, PlanUpdate input, ClaimsPrincipal user, BillingService service, CancellationToken ct) =>
                 Respond(await service.UpdatePlanAsync(user.UserId(), id, input, ct)))
-            .Produces<PlanDto>().ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound);
+            .RequireAuthorization(AdminReviewEndpoints.AdminConfigPolicy).Produces<PlanDto>().ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal user, BillingService service, CancellationToken ct) =>
             {
                 var result = await service.DeletePlanAsync(user.UserId(), id, ct);
                 return result.IsSuccess ? Results.NoContent() : ProblemResults.From(result.Error);
             })
-            .Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+            .RequireAuthorization(AdminReviewEndpoints.AdminConfigPolicy).Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     private static void MapPromoAdmin(RouteGroupBuilder group)
@@ -171,11 +171,11 @@ public static class BillingEndpoints
                 var result = await service.CreateAsync(user.UserId(), input, ct);
                 return result.IsSuccess ? Results.Created($"/api/v1/admin/promo-codes/{result.Value.Id}", result.Value) : ProblemResults.From(result.Error);
             })
-            .Produces<PromoCodeDto>(StatusCodes.Status201Created).ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status409Conflict);
+            .RequireAuthorization(AdminReviewEndpoints.AdminConfigPolicy).Produces<PromoCodeDto>(StatusCodes.Status201Created).ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapPut("/{id:guid}", async (Guid id, PromoCodeInput input, ClaimsPrincipal user, PromoService service, CancellationToken ct) =>
                 Respond(await service.UpdateAsync(user.UserId(), id, input, ct)))
-            .Produces<PromoCodeDto>().ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound);
+            .RequireAuthorization(AdminReviewEndpoints.AdminConfigPolicy).Produces<PromoCodeDto>().ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     private static void MapWebhooks(IEndpointRouteBuilder app)

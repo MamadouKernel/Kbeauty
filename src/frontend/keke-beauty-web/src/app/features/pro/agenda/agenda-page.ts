@@ -21,6 +21,7 @@ import { MOBILE_MONEY_LABELS } from '../../../core/format/payment-methods';
 import { AgendaService, PartnerAppointment } from '../../../core/partner/agenda.service';
 import { PartnerService } from '../../../core/partner/partner.service';
 import { RealtimeConnection, RealtimeService } from '../../../core/realtime/realtime.service';
+import { ReasonForm } from '../../admin/shared/reason-form';
 import { ResourcesPanel } from './resources-panel';
 import { SettingsPanel } from './settings-panel';
 import { StatsPanel } from './stats-panel';
@@ -79,6 +80,7 @@ function startOfDay(date: Date): Date {
     StatsPanel,
     LucideBellRing,
     NgTemplateOutlet,
+    ReasonForm,
   ],
   styles: `
     .page {
@@ -297,12 +299,23 @@ function startOfDay(date: Date): Date {
         @switch (tab()) {
           @case ('requests') {
             <div class="list">
-              @for (a of pending(); track a.id) {
-                <ng-container *ngTemplateOutlet="card; context: { $implicit: a }" />
-              } @empty {
-                <p class="hint">
-                  Aucune demande en attente. Les nouvelles demandes apparaissent ici en direct.
+              @if (pendingList.error()) {
+                <p class="form-error" role="alert">
+                  Impossible de charger les demandes.
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="pendingList.reload()">
+                    Réessayer
+                  </button>
                 </p>
+              } @else if (!pendingList.hasValue()) {
+                <p class="hint" role="status">Chargement…</p>
+              } @else {
+                @for (a of pending(); track a.id) {
+                  <ng-container *ngTemplateOutlet="card; context: { $implicit: a }" />
+                } @empty {
+                  <p class="hint">
+                    Aucune demande en attente. Les nouvelles demandes apparaissent ici en direct.
+                  </p>
+                }
               }
             </div>
           }
@@ -341,13 +354,24 @@ function startOfDay(date: Date): Date {
               </button>
             </div>
             <div class="list">
-              @for (group of grouped(); track group.day) {
-                <h2 class="day-title">{{ group.title }}</h2>
-                @for (a of group.items; track a.id) {
-                  <ng-container *ngTemplateOutlet="card; context: { $implicit: a }" />
+              @if (periodList.error()) {
+                <p class="form-error" role="alert">
+                  Impossible de charger les rendez-vous.
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="periodList.reload()">
+                    Réessayer
+                  </button>
+                </p>
+              } @else if (!periodList.hasValue()) {
+                <p class="hint" role="status">Chargement…</p>
+              } @else {
+                @for (group of grouped(); track group.day) {
+                  <h2 class="day-title">{{ group.title }}</h2>
+                  @for (a of group.items; track a.id) {
+                    <ng-container *ngTemplateOutlet="card; context: { $implicit: a }" />
+                  }
+                } @empty {
+                  <p class="hint">Aucun rendez-vous sur cette période.</p>
                 }
-              } @empty {
-                <p class="hint">Aucun rendez-vous sur cette période.</p>
               }
             </div>
           }
@@ -551,6 +575,22 @@ function startOfDay(date: Date): Date {
             </button>
           }
         </div>
+        @if (decision()?.id === a.id) {
+          <app-reason-form
+            [label]="
+              decision()?.action === 'reject'
+                ? 'Motif du refus (facultatif, transmis au client)'
+                : 'Motif de l’annulation (facultatif, transmis au client)'
+            "
+            [optional]="true"
+            [confirmLabel]="
+              decision()?.action === 'reject' ? 'Confirmer le refus' : 'Confirmer l’annulation'
+            "
+            [busy]="busy()"
+            (confirmed)="decide(a, $event)"
+            (cancelled)="decision.set(null)"
+          />
+        }
       </article>
     </ng-template>
   `,
@@ -573,6 +613,11 @@ export class AgendaPage {
   protected readonly alert = signal('');
   protected readonly live = signal(false);
   protected readonly proposing = signal<string | null>(null);
+  /** The appointment being refused or cancelled, with the reason form open in its card. */
+  protected readonly decision = signal<{
+    readonly id: string;
+    readonly action: 'reject' | 'cancel';
+  } | null>(null);
   protected readonly payingId = signal<string | null>(null);
   protected readonly payMethod = signal('Cash');
   protected readonly payReference = signal('');
@@ -741,14 +786,23 @@ export class AgendaPage {
     return this.run(() => this.agenda.confirm(a.id));
   }
 
-  protected reject(a: PartnerAppointment): Promise<void> {
-    const reason = prompt('Motif du refus (facultatif, transmis au client)');
-    return reason === null ? Promise.resolve() : this.run(() => this.agenda.reject(a.id, reason));
+  protected reject(a: PartnerAppointment): void {
+    this.decision.set({ id: a.id, action: 'reject' });
   }
 
-  protected cancel(a: PartnerAppointment): Promise<void> {
-    const reason = prompt("Motif de l'annulation (facultatif, transmis au client)");
-    return reason === null ? Promise.resolve() : this.run(() => this.agenda.cancel(a.id, reason));
+  protected cancel(a: PartnerAppointment): void {
+    this.decision.set({ id: a.id, action: 'cancel' });
+  }
+
+  /** Sends the refusal or cancellation with the reason typed in the card; the form stays open on failure. */
+  protected async decide(a: PartnerAppointment, reason: string): Promise<void> {
+    const action = this.decision()?.action;
+    await this.run(() =>
+      action === 'reject' ? this.agenda.reject(a.id, reason) : this.agenda.cancel(a.id, reason),
+    );
+    if (!this.error()) {
+      this.decision.set(null);
+    }
   }
 
   protected noShow(a: PartnerAppointment): Promise<void> {

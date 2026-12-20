@@ -69,6 +69,12 @@ public sealed class AppointmentPayment : Entity
     public DateTimeOffset? RefundedAt { get; set; }
     public string? RefundError { get; set; }
 
+    /// <summary>Refund transfers that failed so far. Operations are alerted when the automatic retries run out.</summary>
+    public int RefundAttempts { get; set; }
+
+    /// <summary>When the next automatic attempt is due; null when none is scheduled (card refund, or retries exhausted).</summary>
+    public DateTimeOffset? RefundRetryAt { get; set; }
+
     /// <summary>
     /// What goes back to the client when only a part is refunded (late-cancellation fee kept). Null means the whole <see cref="Amount"/>.
     /// </summary>
@@ -102,6 +108,48 @@ public sealed class Payout : Entity
     public Guid? CreatedBy { get; init; }
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? CompletedAt { get; set; }
+
+    /// <summary>The credits paid with this transfer (corrections for refused advances), already included in <see cref="Amount"/>.</summary>
+    public decimal CreditAmount { get; set; }
+}
+
+public enum PayoutApprovalKind
+{
+    /// <summary>One establishment's payout.</summary>
+    Manual,
+
+    /// <summary>The back-office run over every establishment.</summary>
+    GlobalRun,
+}
+
+public enum PayoutApprovalStatus
+{
+    Pending,
+    Approved,
+    Rejected,
+}
+
+/// <summary>
+/// A payout at or above the approval threshold, waiting for a second admin. Nothing moves while it is pending; approving it runs the payout
+/// (once), rejecting it ends it with a reason. <see cref="EstablishmentId"/> is null for a global run.
+/// </summary>
+public sealed class PayoutApprovalRequest : Entity
+{
+    public Guid? EstablishmentId { get; init; }
+    public required decimal Amount { get; init; }
+    public required PayoutApprovalKind Kind { get; init; }
+    public required Guid RequestedBy { get; init; }
+    public DateTimeOffset RequestedAt { get; init; } = DateTimeOffset.UtcNow;
+    public PayoutApprovalStatus Status { get; set; } = PayoutApprovalStatus.Pending;
+    public Guid? DecidedBy { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+
+    /// <summary>Why the request was rejected.</summary>
+    public string? Reason { get; set; }
+
+    /// <summary>A global run requested with the SuperAdmin override: approving it runs the same override, with this reason.</summary>
+    public bool Forced { get; init; }
+    public string? ForceReason { get; init; }
 }
 
 public enum TipPaymentStatus
@@ -173,4 +221,26 @@ public sealed class CollaboratorPayout : Entity
 
     /// <summary>The establishment payout this advance was deducted from; null while the advance is still outstanding.</summary>
     public Guid? SettledAgainstPayoutId { get; set; }
+}
+
+/// <summary>
+/// A correction owed to an establishment: a collaborator advance was netted from its payout, then refused by the operator. The credit equals
+/// the released advance; the next establishment payout pays it and marks it consumed, once.
+/// </summary>
+public sealed class EstablishmentCredit : Entity
+{
+    public required Guid EstablishmentId { get; init; }
+    public required decimal Amount { get; init; }
+    public required string Reason { get; init; }
+
+    /// <summary>The refused advance this credit corrects. Unique: one advance produces at most one credit.</summary>
+    public required Guid CollaboratorPayoutId { get; init; }
+
+    /// <summary>The establishment payout that netted the advance, and so debited the establishment for it.</summary>
+    public required Guid DebitedPayoutId { get; init; }
+
+    /// <summary>The payout that paid this credit; null while it is still owed.</summary>
+    public Guid? ConsumedByPayoutId { get; set; }
+    public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? ConsumedAt { get; set; }
 }

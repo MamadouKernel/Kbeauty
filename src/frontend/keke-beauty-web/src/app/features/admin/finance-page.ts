@@ -47,6 +47,7 @@ const METHOD_LABELS: Record<string, string> = {
             class="btn btn-sm"
             [class.btn-primary]="days() === p.days"
             [class.btn-ghost]="days() !== p.days"
+            [attr.aria-pressed]="days() === p.days"
             (click)="days.set(p.days)"
           >
             {{ p.label }}

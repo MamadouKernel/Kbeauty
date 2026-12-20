@@ -165,8 +165,8 @@ public sealed class MessagingChannelTests(ApiFixture api)
             foreach (var bad in new[]
             {
                 new PushSubscribeInput("http://insecure.example/x", new PushKeysInput(ValidP256dh, ValidAuth), null),
-                new PushSubscribeInput("https://push.example/x", new PushKeysInput("x", "y"), null),
-                new PushSubscribeInput("https://push.example/x", null, null),
+                new PushSubscribeInput("https://fcm.googleapis.com/x", new PushKeysInput("x", "y"), null),
+                new PushSubscribeInput("https://fcm.googleapis.com/x", null, null),
             })
             {
                 (await user.Client.PostAsJsonAsync("/api/v1/me/push/subscribe", bad)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -185,13 +185,13 @@ public sealed class MessagingChannelTests(ApiFixture api)
         using var user = await TestAccounts.ClientAsync(api);
         using var optedOut = await TestAccounts.ClientAsync(api);
         var sender = api.Services.GetRequiredService<CapturingPushSender>();
-        var endpoint = $"https://push.example/{Guid.NewGuid():N}";
+        var endpoint = $"https://fcm.googleapis.com/{Guid.NewGuid():N}";
         try
         {
             await TestChannels.SetAsync(api, AppSettingsService.PushEnabledKey, true);
             (await user.Client.PostAsJsonAsync("/api/v1/me/push/subscribe", Subscription(endpoint))).StatusCode.Should().Be(HttpStatusCode.NoContent);
             (await user.Client.PostAsJsonAsync("/api/v1/me/push/subscribe", Subscription(endpoint))).StatusCode.Should().Be(HttpStatusCode.NoContent, "subscribing twice replaces the row");
-            (await optedOut.Client.PostAsJsonAsync("/api/v1/me/push/subscribe", Subscription($"https://push.example/{Guid.NewGuid():N}"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            (await optedOut.Client.PostAsJsonAsync("/api/v1/me/push/subscribe", Subscription($"https://fcm.googleapis.com/{Guid.NewGuid():N}"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
             await optedOut.Client.PutAsJsonAsync("/api/v1/me/notification-preferences", new NotificationPreferencesDto(false, true, true, true));
 
             await NotifyAsync(user.UserId, "appointment.confirmed", phone: null);

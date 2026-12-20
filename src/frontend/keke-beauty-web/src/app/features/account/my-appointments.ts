@@ -134,12 +134,124 @@ const ACTIVE = new Set(['Pending', 'Confirmed', 'RescheduleProposed']);
       border-radius: var(--radius-md);
       background: var(--kb-primary-50);
     }
+    h1 em {
+      font-family: var(--font-accent);
+      font-style: italic;
+      font-weight: 500;
+      color: var(--kb-plum-500);
+    }
+    .upcoming {
+      display: grid;
+      gap: 0.75rem;
+    }
+    .upcoming > .card {
+      grid-template-columns: 4.25rem minmax(0, 1fr);
+      gap: 1rem 1.25rem;
+      align-items: start;
+      padding: 1.1rem 1.25rem 1.1rem 1.1rem;
+      border-left: 4px solid var(--kb-plum-500);
+      transition:
+        transform 180ms ease,
+        box-shadow 180ms ease;
+    }
+    .upcoming > .card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lift);
+    }
+    .upcoming > .card[data-tone='ok'] {
+      border-left-color: var(--kb-success);
+    }
+    .upcoming > .card[data-tone='wait'] {
+      border-left-color: var(--kb-warning);
+    }
+    .upcoming > .card[data-tone='bad'] {
+      border-left-color: var(--kb-danger);
+    }
+    .card__body {
+      display: grid;
+      gap: 0.5rem;
+      min-width: 0;
+    }
+    .date-tile {
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      min-height: 4.25rem;
+      padding: 0.5rem 0.25rem;
+      border-radius: var(--radius-md);
+      background: var(--kb-primary-50);
+      color: var(--kb-plum-700);
+    }
+    .date-tile__day {
+      font-family: var(--font-accent);
+      font-size: 1.6rem;
+      font-weight: 600;
+      line-height: 1;
+    }
+    .date-tile__month {
+      margin-top: 0.2rem;
+      font-size: var(--fs-xs);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    /* The next visit is the one the client looks for first: it gets the plum surface. */
+    .card--next {
+      background: linear-gradient(135deg, var(--kb-plum-600), var(--kb-plum-800));
+      border-color: transparent;
+      color: #fff;
+      box-shadow: var(--shadow-luxe);
+    }
+    .card--next .meta,
+    .card--next .when {
+      color: rgb(255 255 255 / 85%);
+    }
+    .card--next .link {
+      color: #fff;
+    }
+    .card--next .date-tile {
+      background: rgb(255 255 255 / 14%);
+      color: #fff;
+    }
+    .card--next .status {
+      background: rgb(255 255 255 / 16%);
+      color: #fff;
+    }
+    .card--next .btn-light {
+      background: #fff;
+      color: var(--kb-plum-700);
+    }
+    .card--next .btn-ghost {
+      color: #fff;
+      border-color: rgb(255 255 255 / 40%);
+    }
+    .empty {
+      display: grid;
+      justify-items: start;
+      gap: 0.75rem;
+      padding: clamp(1.25rem, 3vw, 2rem);
+      border: 1px dashed var(--kb-plum-400);
+      border-radius: var(--radius-lg);
+      background: linear-gradient(135deg, var(--kb-primary-50), var(--kb-card));
+    }
+    .empty h3 {
+      font-family: var(--font-accent);
+      font-size: clamp(1.25rem, 2.5vw, 1.5rem);
+      font-weight: 500;
+    }
+    .empty p {
+      margin: 0;
+      color: var(--kb-ink-muted);
+    }
+    .past .card {
+      opacity: 0.93;
+    }
   `,
   template: `
     <div class="container page">
       <div>
         <p class="eyebrow">Mon compte</p>
-        <h1>Mes rendez-vous</h1>
+        <h1>Mes <em>rendez-vous</em></h1>
       </div>
 
       @if (returnedFromTip) {
@@ -156,6 +268,17 @@ const ACTIVE = new Set(['Pending', 'Confirmed', 'RescheduleProposed']);
       }
       @if (error()) {
         <p class="form-error" role="alert">{{ error() }}</p>
+      }
+
+      @if (appointments.error()) {
+        <p class="form-error" role="alert">
+          Impossible de charger vos rendez-vous. Réessayez.
+          <button type="button" class="btn btn-ghost btn-sm" (click)="appointments.reload()">
+            Réessayer
+          </button>
+        </p>
+      } @else if (!appointments.hasValue()) {
+        <p role="status">Chargement…</p>
       }
 
       @if (appointments.hasValue()) {
@@ -178,150 +301,161 @@ const ACTIVE = new Set(['Pending', 'Confirmed', 'RescheduleProposed']);
 
         <section aria-labelledby="upcoming-title" class="list">
           <h2 id="upcoming-title">À venir</h2>
-          @for (a of upcoming(); track a.id) {
-            <article class="card">
-              <div class="top">
-                <h3>
-                  <a class="link" [routerLink]="['/etablissements', a.establishmentSlug]">{{
-                    a.establishmentName
-                  }}</a>
-                </h3>
-                <span class="status" [attr.data-tone]="tone(a.status)">{{ label(a.status) }}</span>
-              </div>
-              <p class="when">{{ when(a.startsAt) }}</p>
-              <p class="meta">{{ summary(a) }}</p>
-              <div class="actions">
-                @if (a.status === 'Confirmed') {
-                  <button
-                    class="btn btn-light btn-sm"
-                    type="button"
-                    [attr.aria-expanded]="openPass() === a.id"
-                    (click)="openPass.set(openPass() === a.id ? null : a.id)"
-                  >
-                    {{ openPass() === a.id ? 'Masquer mon pass' : 'Mon pass QR' }}
-                  </button>
-                }
-                <button class="btn btn-ghost btn-sm" type="button" (click)="downloadIcs(a)">
-                  Ajouter au calendrier (.ics)
-                </button>
-              </div>
-              @if (a.status === 'Confirmed' && openPass() === a.id) {
-                <app-pass-qr [appointmentId]="a.id" />
-              }
-              @if (a.servicePayment; as sp) {
-                <p class="meta">
-                  Réglé à l'établissement ({{ methodLabel(sp.method)
-                  }}{{ sp.reference ? ', réf. ' + sp.reference : '' }}).
-                </p>
-              }
-              @if (a.payment; as p) {
-                <p class="meta">{{ paymentNote(p) }}</p>
-                @if (p.status === 'Awaiting') {
-                  <div class="actions">
-                    <button
-                      class="btn btn-primary btn-sm"
-                      type="button"
-                      [disabled]="busy()"
-                      (click)="pay(a)"
-                    >
-                      Payer maintenant
-                    </button>
-                  </div>
-                }
-              }
-              @if (a.canReschedule || a.canSignalLate) {
-                <div class="actions">
-                  @if (a.canReschedule) {
-                    <button
-                      class="btn btn-light btn-sm"
-                      type="button"
-                      [attr.aria-expanded]="openMove() === a.id"
-                      (click)="openMove.set(openMove() === a.id ? null : a.id)"
-                    >
-                      Déplacer le rendez-vous
-                    </button>
-                  }
+          <div class="upcoming">
+            @for (a of upcoming(); track a.id; let first = $first) {
+              <article class="card" [class.card--next]="first" [attr.data-tone]="tone(a.status)">
+                <div class="date-tile" aria-hidden="true">
+                  <span class="date-tile__day">{{ day(a.startsAt) }}</span>
+                  <span class="date-tile__month">{{ month(a.startsAt) }}</span>
                 </div>
-                @if (a.canReschedule && openMove() === a.id) {
-                  <app-reschedule-panel
-                    [appointment]="a"
-                    (picked)="move(a, $event)"
-                    (closed)="openMove.set(null)"
-                  />
-                }
-                @if (a.canSignalLate) {
-                  <div class="actions" role="group" aria-label="Signaler un retard">
-                    <span class="meta">Un retard ? Prévenez l'établissement :</span>
-                    @for (minutes of lateChoices; track minutes) {
+                <div class="card__body">
+                  <div class="top">
+                    <h3>
+                      <a class="link" [routerLink]="['/etablissements', a.establishmentSlug]">{{
+                        a.establishmentName
+                      }}</a>
+                    </h3>
+                    <span class="status" [attr.data-tone]="tone(a.status)">{{
+                      label(a.status)
+                    }}</span>
+                  </div>
+                  <p class="when">{{ when(a.startsAt) }}</p>
+                  <p class="meta">{{ summary(a) }}</p>
+                  <div class="actions">
+                    @if (a.status === 'Confirmed') {
                       <button
                         class="btn btn-light btn-sm"
                         type="button"
-                        [disabled]="busy()"
-                        (click)="late(a, minutes)"
+                        [attr.aria-expanded]="openPass() === a.id"
+                        (click)="openPass.set(openPass() === a.id ? null : a.id)"
                       >
-                        {{ minutes }} min
+                        {{ openPass() === a.id ? 'Masquer mon pass' : 'Mon pass QR' }}
                       </button>
                     }
+                    <button class="btn btn-ghost btn-sm" type="button" (click)="downloadIcs(a)">
+                      Ajouter au calendrier (.ics)
+                    </button>
                   </div>
-                }
-              }
-              @if (a.status === 'RescheduleProposed' && a.proposedStartsAt) {
-                <p class="proposal">
-                  L'établissement vous propose : <strong>{{ when(a.proposedStartsAt) }}</strong
-                  >.
-                </p>
-                <div class="actions">
-                  <button
-                    class="btn btn-primary btn-sm"
-                    type="button"
-                    [disabled]="busy()"
-                    (click)="accept(a)"
-                  >
-                    Accepter ce créneau
-                  </button>
-                  <button
-                    class="btn btn-ghost btn-sm"
-                    type="button"
-                    [disabled]="busy()"
-                    (click)="decline(a)"
-                  >
-                    Refuser (annuler le rendez-vous)
-                  </button>
+                  @if (a.status === 'Confirmed' && openPass() === a.id) {
+                    <app-pass-qr [appointmentId]="a.id" />
+                  }
+                  @if (a.servicePayment; as sp) {
+                    <p class="meta">
+                      Réglé à l'établissement ({{ methodLabel(sp.method)
+                      }}{{ sp.reference ? ', réf. ' + sp.reference : '' }}).
+                    </p>
+                  }
+                  @if (a.payment; as p) {
+                    <p class="meta">{{ paymentNote(p) }}</p>
+                    @if (p.status === 'Awaiting') {
+                      <div class="actions">
+                        <button
+                          class="btn btn-primary btn-sm"
+                          type="button"
+                          [disabled]="busy()"
+                          (click)="pay(a)"
+                        >
+                          Payer maintenant
+                        </button>
+                      </div>
+                    }
+                  }
+                  @if (a.canReschedule || a.canSignalLate) {
+                    <div class="actions">
+                      @if (a.canReschedule) {
+                        <button
+                          class="btn btn-light btn-sm"
+                          type="button"
+                          [attr.aria-expanded]="openMove() === a.id"
+                          (click)="openMove.set(openMove() === a.id ? null : a.id)"
+                        >
+                          Déplacer le rendez-vous
+                        </button>
+                      }
+                    </div>
+                    @if (a.canReschedule && openMove() === a.id) {
+                      <app-reschedule-panel
+                        [appointment]="a"
+                        (picked)="move(a, $event)"
+                        (closed)="openMove.set(null)"
+                      />
+                    }
+                    @if (a.canSignalLate) {
+                      <div class="actions" role="group" aria-label="Signaler un retard">
+                        <span class="meta">Un retard ? Prévenez l'établissement :</span>
+                        @for (minutes of lateChoices; track minutes) {
+                          <button
+                            class="btn btn-light btn-sm"
+                            type="button"
+                            [disabled]="busy()"
+                            (click)="late(a, minutes)"
+                          >
+                            {{ minutes }} min
+                          </button>
+                        }
+                      </div>
+                    }
+                  }
+                  @if (a.status === 'RescheduleProposed' && a.proposedStartsAt) {
+                    <p class="proposal">
+                      L'établissement vous propose : <strong>{{ when(a.proposedStartsAt) }}</strong
+                      >.
+                    </p>
+                    <div class="actions">
+                      <button
+                        class="btn btn-primary btn-sm"
+                        type="button"
+                        [disabled]="busy()"
+                        (click)="accept(a)"
+                      >
+                        Accepter ce créneau
+                      </button>
+                      <button
+                        class="btn btn-ghost btn-sm"
+                        type="button"
+                        [disabled]="busy()"
+                        (click)="decline(a)"
+                      >
+                        Refuser (annuler le rendez-vous)
+                      </button>
+                    </div>
+                  } @else if (a.canCancel) {
+                    @if (a.lateCancelFee) {
+                      <p class="meta">
+                        Annulation tardive : {{ money(a.lateCancelFee) }} seront retenus sur votre
+                        paiement, le reste vous est remboursé.
+                      </p>
+                    }
+                    <div class="actions">
+                      <button
+                        class="btn btn-ghost btn-sm"
+                        type="button"
+                        [disabled]="busy()"
+                        (click)="cancel(a)"
+                      >
+                        Annuler le rendez-vous
+                      </button>
+                    </div>
+                  } @else if (a.status === 'Confirmed' || a.status === 'Pending') {
+                    <p class="meta">
+                      Le délai d'annulation en ligne est dépassé : contactez directement
+                      l'établissement.
+                    </p>
+                  }
                 </div>
-              } @else if (a.canCancel) {
-                @if (a.lateCancelFee) {
-                  <p class="meta">
-                    Annulation tardive : {{ money(a.lateCancelFee) }} seront retenus sur votre
-                    paiement, le reste vous est remboursé.
-                  </p>
-                }
-                <div class="actions">
-                  <button
-                    class="btn btn-ghost btn-sm"
-                    type="button"
-                    [disabled]="busy()"
-                    (click)="cancel(a)"
-                  >
-                    Annuler le rendez-vous
-                  </button>
-                </div>
-              } @else if (a.status === 'Confirmed' || a.status === 'Pending') {
-                <p class="meta">
-                  Le délai d'annulation en ligne est dépassé : contactez directement
-                  l'établissement.
-                </p>
-              }
-            </article>
-          } @empty {
-            <p class="hint">
-              Aucun rendez-vous à venir.
-              <a class="link" routerLink="/etablissements">Trouver un établissement</a>
-            </p>
-          }
+              </article>
+            } @empty {
+              <div class="empty">
+                <h3>Aucun rendez-vous pour l'instant</h3>
+                <p>Trouvez un salon, un spa ou une onglerie et réservez en quelques clics.</p>
+                <a class="btn btn-primary" routerLink="/etablissements">Trouver un établissement</a>
+              </div>
+            }
+          </div>
         </section>
 
         @if (past().length > 0) {
-          <section aria-labelledby="past-title" class="list">
+          <section aria-labelledby="past-title" class="list past">
             <h2 id="past-title">Passés et annulés</h2>
             @for (a of past(); track a.id) {
               <article class="card">
@@ -414,10 +548,6 @@ const ACTIVE = new Set(['Pending', 'Confirmed', 'RescheduleProposed']);
             }
           </section>
         }
-      } @else if (appointments.error()) {
-        <p class="form-error" role="alert">Impossible de charger vos rendez-vous. Réessayez.</p>
-      } @else {
-        <p role="status">Chargement…</p>
       }
     </div>
   `,
@@ -525,6 +655,15 @@ export class MyAppointments {
       hour: '2-digit',
       minute: '2-digit',
     });
+  }
+
+  /** Day of the month and short month of a visit, for the date tile (local wall clock of the salon). */
+  protected day(instant: string): string {
+    return formatInZone(instant, ZONE, { day: 'numeric' });
+  }
+
+  protected month(instant: string): string {
+    return formatInZone(instant, ZONE, { month: 'short' }).replace('.', '');
   }
 
   protected summary(a: Appointment): string {

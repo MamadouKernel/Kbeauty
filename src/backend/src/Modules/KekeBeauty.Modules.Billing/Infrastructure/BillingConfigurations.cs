@@ -165,6 +165,7 @@ public sealed class PayoutConfiguration : IEntityTypeConfiguration<Payout>
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Amount).HasPrecision(12, 2);
+        builder.Property(x => x.CreditAmount).HasPrecision(12, 2);
         builder.Property(x => x.CurrencyCode).HasMaxLength(3).IsRequired();
         builder.Property(x => x.Operator).HasMaxLength(40).IsRequired();
         builder.Property(x => x.Account).HasMaxLength(30).IsRequired();
@@ -176,6 +177,23 @@ public sealed class PayoutConfiguration : IEntityTypeConfiguration<Payout>
         builder.Property(x => x.Error).HasMaxLength(500);
         builder.HasIndex(x => x.TransactionId).IsUnique();
         builder.HasIndex(x => new { x.EstablishmentId, x.CreatedAt });
+    }
+}
+
+public sealed class PayoutApprovalRequestConfiguration : IEntityTypeConfiguration<PayoutApprovalRequest>
+{
+    public void Configure(EntityTypeBuilder<PayoutApprovalRequest> builder)
+    {
+        builder.ToTable("payout_approval_requests", "billing");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Amount).HasPrecision(12, 2);
+        builder.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+        builder.Property(x => x.Reason).HasMaxLength(500);
+        builder.Property(x => x.ForceReason).HasMaxLength(500);
+        builder.HasIndex(x => new { x.Status, x.RequestedAt });
+        builder.HasIndex(x => new { x.EstablishmentId, x.Status });
     }
 }
 
@@ -207,6 +225,20 @@ public sealed class CollaboratorPayoutAccountConfiguration : IEntityTypeConfigur
         builder.Property(x => x.Account).HasMaxLength(30).IsRequired();
         builder.Property(x => x.AccountName).HasMaxLength(100).IsRequired();
         builder.HasIndex(x => x.UserId).IsUnique();
+    }
+}
+
+public sealed class EstablishmentCreditConfiguration : IEntityTypeConfiguration<EstablishmentCredit>
+{
+    public void Configure(EntityTypeBuilder<EstablishmentCredit> builder)
+    {
+        builder.ToTable("establishment_credits", "billing");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Amount).HasPrecision(12, 2);
+        builder.Property(x => x.Reason).HasMaxLength(200).IsRequired();
+        builder.HasIndex(x => x.CollaboratorPayoutId).IsUnique();
+        builder.HasIndex(x => new { x.EstablishmentId, x.ConsumedByPayoutId });
     }
 }
 

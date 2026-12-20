@@ -57,3 +57,31 @@ public sealed class BillingOptions
     /// <summary>Days after the due date before an unpaid subscription loses its premium features (PRD BIL-05).</summary>
     public int GraceDays { get; init; } = 7;
 }
+
+/// <summary>
+/// Automatic payouts: the daily run and the retries of failed transfers. These values are the fallback used when the back-office has not set
+/// the matching <c>payouts.*</c> key (see <c>PayoutSettingsService</c>); no production value is set here.
+/// <c>Payouts:MaintenanceEnabled=false</c> switches the daily job off for this instance (second instance, tests), whatever the back-office says.
+/// </summary>
+public sealed class PayoutOptions
+{
+    public const string SectionName = "Payouts";
+
+    /// <summary>Hour of the daily run, Africa/Abidjan time (0 to 23).</summary>
+    public int RunHour { get; init; } = 9;
+
+    /// <summary>Smallest amount (XOF) transferred to one establishment or collaborator in one run; less carries over to the next run.</summary>
+    public decimal MinimumAmount { get; init; } = 5000;
+
+    /// <summary>Hours after the end of an appointment before its payment can be paid out. Covers the 7-day dispute window (AD-E1).</summary>
+    public int RetentionHours { get; init; } = 168;
+
+    /// <summary>Where the alert goes when the automatic retries run out. Empty: the alert is only logged.</summary>
+    public string OperationsEmail { get; init; } = string.Empty;
+
+    /// <summary>Whether the daily run pays out at all (<c>payouts.enabled</c> in the back-office).</summary>
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>A manual payout or a global run of at least this amount (XOF) needs a second admin's approval (<c>payouts.approval_threshold</c>).</summary>
+    public decimal ApprovalThreshold { get; init; } = 500000;
+}

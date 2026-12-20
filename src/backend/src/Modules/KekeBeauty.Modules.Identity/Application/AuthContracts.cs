@@ -80,6 +80,7 @@ public static class AuthErrors
     public static readonly Error TermsRequired = new("auth.terms_required", "Vous devez accepter les conditions d'utilisation et la politique de confidentialité.");
     public static readonly Error InvalidRole = new("auth.invalid_role", "Type de compte invalide.");
     public static readonly Error InvalidCredentials = new("auth.invalid_credentials", "E-mail ou mot de passe incorrect.");
+    public static readonly Error UnknownAccount = new("auth.unknown_account", "Aucun compte n'est associé à cette adresse e-mail. Créez un compte pour vous inscrire.");
     public static readonly Error EmailTaken = new("auth.email_taken", "Un compte existe déjà avec cette adresse. Connectez-vous ou utilisez « Mot de passe oublié ».");
     public static readonly Error AccountLocked = new("auth.account_locked", "Compte temporairement verrouillé après trop d'échecs. Réessayez plus tard.");
     public static readonly Error AccountSuspended = new("auth.account_suspended", "Ce compte est suspendu.");
@@ -88,7 +89,8 @@ public static class AuthErrors
     public static readonly Error InvalidCode = new("auth.invalid_code", "Code invalide.");
     public static readonly Error InvalidPhone = new("auth.invalid_phone", "Numéro de téléphone invalide.");
     public static readonly Error PhoneTaken = new("auth.phone_taken", "Ce numéro ne peut pas être associé à votre compte.");
-    public static readonly Error ProviderDisabled = new("auth.provider_disabled", "Ce mode de connexion n'est pas disponible.");
+    public static readonly Error SignUpByEmailRequired = new("auth.signup_by_email_required", "Créez d'abord votre compte avec votre adresse e-mail, puis vous pourrez vous connecter avec Google.");
+    public static readonly Error ProviderDisabled =new("auth.provider_disabled", "Ce mode de connexion n'est pas disponible.");
 
     public static Error WeakPassword(string reasons) => new("auth.weak_password", reasons);
 }

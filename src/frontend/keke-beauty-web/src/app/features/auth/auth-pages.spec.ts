@@ -266,7 +266,7 @@ describe('authentication pages', () => {
         recoveryCodes: null,
       });
 
-      await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/compte'));
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/mon-espace'));
     });
 
     it('walks through enrolment: shows the key, then the one-time recovery codes', async () => {
@@ -330,7 +330,7 @@ describe('authentication pages', () => {
         recoveryCodes: null,
       });
 
-      await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/compte'));
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/mon-espace'));
     });
 
     it('sends rememberDevice: true when the 30-day checkbox is ticked', async () => {
@@ -364,7 +364,7 @@ describe('authentication pages', () => {
         recoveryCodes: null,
       });
 
-      await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/compte'));
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/mon-espace'));
     });
   });
 });

@@ -1,5 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, resource, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  resource,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { problemMessage } from '../../core/auth/auth.models';
@@ -26,40 +33,131 @@ import {
   styles: `
     .page {
       display: grid;
-      gap: 2rem;
-      max-width: 52rem;
+      gap: 2.25rem;
+      max-width: 60rem;
       padding-block: clamp(1.5rem, 4vw, 3rem);
     }
-    section {
-      display: grid;
-      gap: 0.85rem;
+    h1 em {
+      font-family: var(--font-accent);
+      font-style: italic;
+      font-weight: 500;
+      color: var(--kb-plum-500);
     }
+    .hero {
+      display: grid;
+      gap: 0.5rem;
+    }
+    .hero .hint {
+      max-width: 60ch;
+    }
+
+    /* Summary: three numbers the client looks for first. */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+      gap: 0.75rem;
+      margin: 1rem 0 0;
+      padding: 0;
+    }
+    .stat {
+      position: relative;
+      display: grid;
+      gap: 0.25rem;
+      padding: 1rem 1.15rem;
+      border: 1px solid var(--kb-border);
+      border-radius: var(--radius-lg);
+      background: var(--kb-card);
+      box-shadow: var(--shadow-soft);
+    }
+    .stat dt {
+      font-size: var(--fs-xs);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--kb-ink-muted);
+    }
+    .stat dd {
+      margin: 0;
+      font-family: var(--font-accent);
+      font-size: clamp(1.6rem, 3.5vw, 2rem);
+      font-weight: 600;
+      line-height: 1.1;
+      color: var(--kb-plum-700);
+    }
+    .stat[data-tone='ok'] dd {
+      color: var(--kb-success);
+    }
+
+    /* Each part of the page: a title with a plum rule, then its content. */
+    .block {
+      display: grid;
+      gap: 1rem;
+    }
+    .block > h2 {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .block > h2::before {
+      content: '';
+      flex: none;
+      width: 0.3rem;
+      height: 1.25rem;
+      border-radius: var(--radius-pill);
+      background: var(--kb-plum-gradient);
+    }
+
     .cards {
       display: grid;
       gap: 1rem;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
     }
     .card {
       display: grid;
-      gap: 0.5rem;
+      gap: 0.55rem;
       align-content: start;
       padding: 1.1rem 1.25rem;
       border: 1px solid var(--kb-border);
       border-radius: var(--radius-lg);
       background: var(--kb-card);
       box-shadow: var(--shadow-soft);
+      transition:
+        transform 180ms ease,
+        box-shadow 180ms ease;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lift);
     }
     .card h3 a {
       color: inherit;
       text-decoration: none;
     }
+
+    /* Loyalty card: a passport-like surface with the points in the accent serif. */
+    .loyalty {
+      position: relative;
+      overflow: hidden;
+      padding-top: 1.35rem;
+      background: linear-gradient(165deg, var(--kb-card), var(--kb-primary-50));
+    }
+    .loyalty::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 4px;
+      background: var(--kb-plum-gradient);
+    }
     .points {
-      font-size: var(--fs-h2);
-      font-weight: 700;
-      color: var(--kb-primary-600);
+      margin: 0;
+      font-family: var(--font-accent);
+      font-size: clamp(1.9rem, 4vw, 2.3rem);
+      font-weight: 600;
+      line-height: 1.1;
+      color: var(--kb-plum-700);
     }
     .bar {
-      height: 0.5rem;
+      height: 0.6rem;
       border-radius: var(--radius-pill);
       background: var(--kb-primary-100);
       overflow: hidden;
@@ -93,45 +191,120 @@ import {
       background: linear-gradient(135deg, var(--kb-primary-500), var(--kb-primary-700));
       color: #fff;
     }
+
+    /* Gift card: a dark plum card with the code on a dashed ticket. */
     .gift {
-      background: linear-gradient(135deg, var(--kb-gold-soft), var(--kb-card));
+      border-color: transparent;
+      background: linear-gradient(135deg, var(--kb-plum-600), var(--kb-plum-800));
+      color: #fff;
+      box-shadow: var(--shadow-luxe);
+    }
+    .gift h3 a,
+    .gift .points {
+      color: #fff;
+    }
+    .gift .meta,
+    .gift .gift__note {
+      color: rgb(255 255 255 / 85%);
     }
     .code {
+      justify-self: start;
+      margin: 0;
+      padding: 0.35rem 0.75rem;
+      border: 1px dashed rgb(255 255 255 / 55%);
+      border-radius: var(--radius-md);
+      background: rgb(255 255 255 / 10%);
       font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
-      font-size: var(--fs-lg);
+      font-size: var(--fs-md);
       letter-spacing: 0.08em;
+      color: #fff;
     }
+    .gift .btn-light {
+      background: #fff;
+      color: var(--kb-plum-700);
+    }
+
     .meta {
+      margin: 0;
       color: var(--kb-ink-muted);
       font-size: var(--fs-sm);
     }
+    .gift__note {
+      margin: 0;
+    }
+
+    /* Code form: its own surface, a full-size input and a clear button. */
     .claim {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.5rem;
+      gap: 0.75rem 1rem;
       align-items: end;
+      padding: 1.1rem 1.25rem;
+      border: 1px solid var(--kb-border);
+      border-radius: var(--radius-lg);
+      background: linear-gradient(135deg, var(--kb-primary-50), var(--kb-card));
+    }
+    .claim__text {
+      display: grid;
+      gap: 0.2rem;
+      flex: 1 1 16rem;
+    }
+    .claim__text strong {
+      font-weight: 700;
     }
     .claim label {
       display: grid;
       gap: 0.25rem;
+      flex: 0 1 15rem;
       font-weight: 600;
     }
     .claim input {
-      min-height: 2.75rem;
+      width: 100%;
+      min-height: 3rem;
       padding: 0.5rem 0.75rem;
       border: 1.5px solid var(--kb-border);
       border-radius: var(--radius-md);
       background: var(--kb-card);
       color: var(--kb-ink);
       font: inherit;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
     }
-    ul.list {
+    .claim input:focus {
+      outline: 2px solid var(--kb-plum-400);
+      outline-offset: 1px;
+    }
+    .claim button {
+      min-height: 3rem;
+      padding-inline: 1.25rem;
+    }
+
+    /* Waitlist and group requests: a timeline of items, the left rule shows the status. */
+    .list {
       display: grid;
-      gap: 0.75rem;
+      gap: 0.6rem;
       margin: 0;
       padding: 0;
       list-style: none;
+    }
+    .item {
+      display: grid;
+      gap: 0.4rem;
+      padding: 0.95rem 1.15rem 0.95rem 1.2rem;
+      border: 1px solid var(--kb-border);
+      border-left: 4px solid var(--kb-plum-500);
+      border-radius: var(--radius-lg);
+      background: var(--kb-card);
+      box-shadow: var(--shadow-soft);
+    }
+    .item[data-tone='ok'] {
+      border-left-color: var(--kb-success);
+    }
+    .item[data-tone='bad'] {
+      border-left-color: var(--kb-danger);
+    }
+    .item p {
+      margin: 0;
     }
     .row {
       display: flex;
@@ -140,16 +313,44 @@ import {
       align-items: center;
       gap: 0.5rem;
     }
+
+    /* Empty states: a dashed box with a line of help, instead of a bare sentence. */
+    .empty {
+      grid-column: 1 / -1;
+      padding: 1.1rem 1.25rem;
+      border: 1px dashed var(--kb-plum-400);
+      border-radius: var(--radius-lg);
+      background: var(--kb-primary-50);
+      color: var(--kb-ink-muted);
+    }
+    .empty p {
+      margin: 0;
+      max-width: 60ch;
+    }
   `,
   template: `
     <div class="container page">
-      <div>
+      <header class="hero">
         <p class="eyebrow">Mon compte</p>
         <h1>Fidélité <em>et demandes</em></h1>
         <p class="hint">
           Vos points, vos cartes cadeaux, les journées que vous attendez et vos demandes de groupe.
         </p>
-      </div>
+        <dl class="stats" aria-label="Résumé">
+          <div class="stat">
+            <dt>Points cumulés</dt>
+            <dd>{{ totalPoints() }}</dd>
+          </div>
+          <div class="stat" data-tone="ok">
+            <dt>Récompenses prêtes</dt>
+            <dd>{{ rewardsReady() }}</dd>
+          </div>
+          <div class="stat">
+            <dt>Solde cartes cadeaux</dt>
+            <dd>{{ money(giftBalance()) }}</dd>
+          </div>
+        </dl>
+      </header>
 
       @if (error()) {
         <p class="form-error" role="alert">{{ error() }}</p>
@@ -158,12 +359,12 @@ import {
         <p class="form-success" role="status">{{ success() }}</p>
       }
 
-      <section aria-labelledby="loyalty-title">
+      <section class="block" aria-labelledby="loyalty-title">
         <h2 id="loyalty-title">Cartes de fidélité</h2>
         @if (loyalty.hasValue()) {
           <div class="cards">
             @for (card of loyalty.value(); track card.establishmentId) {
-              <article class="card">
+              <article class="card loyalty">
                 <h3>
                   <a [routerLink]="['/etablissements', card.establishmentSlug]">{{
                     card.establishmentName
@@ -213,7 +414,7 @@ import {
                   }
                   <div>
                     <a
-                      class="btn btn-light btn-sm"
+                      class="btn btn-primary btn-sm"
                       [routerLink]="['/etablissements', card.establishmentSlug, 'reserver']"
                     >
                       Réserver dans ce salon
@@ -224,10 +425,12 @@ import {
                 }
               </article>
             } @empty {
-              <p class="hint">
-                Vous gagnez des points à chaque visite terminée dans un établissement qui propose
-                une carte de fidélité.
-              </p>
+              <div class="empty">
+                <p>
+                  Vous gagnez des points à chaque visite terminée dans un établissement qui propose
+                  une carte de fidélité.
+                </p>
+              </div>
             }
           </div>
         } @else if (loyalty.error()) {
@@ -237,9 +440,15 @@ import {
         }
       </section>
 
-      <section aria-labelledby="gift-title">
+      <section class="block" aria-labelledby="gift-title">
         <h2 id="gift-title">Cartes cadeaux</h2>
         <form class="claim" (submit)="$event.preventDefault(); claim()">
+          <div class="claim__text">
+            <strong>Vous avez reçu une carte cadeau ?</strong>
+            <span class="meta"
+              >Saisissez son code pour l'ajouter à votre compte et suivre son solde.</span
+            >
+          </div>
           <label>
             Code reçu
             <input
@@ -274,7 +483,7 @@ import {
                   jusqu’au {{ card.expiresAt | date: 'dd/MM/yyyy' }}
                 </p>
                 @if (card.message) {
-                  <p>« {{ card.message }} »</p>
+                  <p class="gift__note">« {{ card.message }} »</p>
                 }
                 @if (card.status === 'Active' && card.balance > 0) {
                   <div>
@@ -288,115 +497,159 @@ import {
                 }
               </article>
             } @empty {
-              <p class="hint">
-                Vous avez reçu une carte cadeau ? Saisissez son code pour suivre son solde ici.
-              </p>
+              <div class="empty">
+                <p>Aucune carte cadeau pour le moment : ajoutez-en une avec son code ci-dessus.</p>
+              </div>
             }
           </div>
+        } @else if (giftCards.error()) {
+          <p class="form-error" role="alert">
+            Impossible de charger vos cartes cadeaux.
+            <button type="button" class="btn btn-ghost btn-sm" (click)="giftCards.reload()">
+              Réessayer
+            </button>
+          </p>
+        } @else {
+          <p role="status">Chargement…</p>
         }
       </section>
 
-      <section aria-labelledby="waitlist-title">
+      <section class="block" aria-labelledby="waitlist-title">
         <h2 id="waitlist-title">Listes d’attente</h2>
         @if (waitlist.hasValue()) {
-          <ul class="list">
-            @for (entry of waitlist.value(); track entry.id) {
-              <li class="card">
-                <div class="row">
-                  <strong>{{ entry.establishmentName }}</strong>
-                  <span
-                    class="badge"
-                    [attr.data-tone]="entry.status === 'Notified' ? 'ok' : null"
-                    >{{ waitStatus(entry.status) }}</span
-                  >
-                </div>
-                <p class="meta">
-                  {{ dayLabel(entry.date) }}
-                  @if (entry.serviceName) {
-                    · {{ entry.serviceName }}
-                  }
-                </p>
-                <div class="row">
-                  <a
-                    class="link"
-                    [routerLink]="['/etablissements', entry.establishmentSlug, 'reserver']"
-                    >Voir les créneaux</a
-                  >
-                  @if (entry.status === 'Waiting') {
-                    <button
-                      type="button"
-                      class="btn btn-ghost btn-sm"
-                      [disabled]="busy()"
-                      (click)="leave(entry)"
+          @if (waitlist.value().length > 0) {
+            <ul class="list">
+              @for (entry of waitlist.value(); track entry.id) {
+                <li class="item" [attr.data-tone]="entry.status === 'Notified' ? 'ok' : null">
+                  <div class="row">
+                    <strong>{{ entry.establishmentName }}</strong>
+                    <span
+                      class="badge"
+                      [attr.data-tone]="entry.status === 'Notified' ? 'ok' : null"
+                      >{{ waitStatus(entry.status) }}</span
                     >
-                      Ne plus attendre
-                    </button>
-                  }
-                </div>
-              </li>
-            } @empty {
-              <p class="hint">
+                  </div>
+                  <p class="meta">
+                    {{ dayLabel(entry.date) }}
+                    @if (entry.serviceName) {
+                      · {{ entry.serviceName }}
+                    }
+                  </p>
+                  <div class="row">
+                    <a
+                      class="link"
+                      [routerLink]="['/etablissements', entry.establishmentSlug, 'reserver']"
+                      >Voir les créneaux</a
+                    >
+                    @if (entry.status === 'Waiting') {
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-sm"
+                        [disabled]="busy()"
+                        (click)="leave(entry)"
+                      >
+                        Ne plus attendre
+                      </button>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="empty">
+              <p>
                 Une journée est complète ? Choisissez-la dans le calendrier de réservation et
                 demandez à être prévenu(e) si un créneau se libère.
               </p>
-            }
-          </ul>
+            </div>
+          }
+        } @else if (waitlist.error()) {
+          <p class="form-error" role="alert">
+            Impossible de charger vos listes d’attente.
+            <button type="button" class="btn btn-ghost btn-sm" (click)="waitlist.reload()">
+              Réessayer
+            </button>
+          </p>
+        } @else {
+          <p role="status">Chargement…</p>
         }
       </section>
 
-      <section aria-labelledby="groups-title">
+      <section class="block" aria-labelledby="groups-title">
         <h2 id="groups-title">Demandes de groupe</h2>
         @if (groups.hasValue()) {
-          <ul class="list">
-            @for (request of groups.value(); track request.id) {
-              <li class="card">
-                <div class="row">
-                  <strong
-                    >{{ eventLabel(request.eventType) }} · {{ request.establishmentName }}</strong
-                  >
-                  <span
-                    class="badge"
-                    [attr.data-tone]="
-                      request.status === 'Accepted'
-                        ? 'ok'
-                        : request.status === 'Declined'
-                          ? 'bad'
-                          : null
-                    "
-                    >{{ groupStatus(request.status) }}</span
-                  >
-                </div>
-                <p class="meta">
-                  {{ request.groupSize }} personnes ·
-                  {{ request.desiredStartsAt | date: 'dd/MM/yyyy HH:mm' }}
-                </p>
-                <p>{{ request.services }}</p>
-                @if (request.quotedPrice) {
-                  <p><strong>Devis :</strong> {{ money(request.quotedPrice) }}</p>
-                }
-                @if (request.partnerMessage) {
-                  <p><strong>Réponse :</strong> {{ request.partnerMessage }}</p>
-                }
-                @if (request.status === 'Pending' || request.status === 'Accepted') {
-                  <div>
-                    <button
-                      type="button"
-                      class="btn btn-ghost btn-sm"
-                      [disabled]="busy()"
-                      (click)="cancelGroup(request)"
+          @if (groups.value().length > 0) {
+            <ul class="list">
+              @for (request of groups.value(); track request.id) {
+                <li
+                  class="item"
+                  [attr.data-tone]="
+                    request.status === 'Accepted'
+                      ? 'ok'
+                      : request.status === 'Declined'
+                        ? 'bad'
+                        : null
+                  "
+                >
+                  <div class="row">
+                    <strong
+                      >{{ eventLabel(request.eventType) }} · {{ request.establishmentName }}</strong
                     >
-                      Annuler la demande
-                    </button>
+                    <span
+                      class="badge"
+                      [attr.data-tone]="
+                        request.status === 'Accepted'
+                          ? 'ok'
+                          : request.status === 'Declined'
+                            ? 'bad'
+                            : null
+                      "
+                      >{{ groupStatus(request.status) }}</span
+                    >
                   </div>
-                }
-              </li>
-            } @empty {
-              <p class="hint">
+                  <p class="meta">
+                    {{ request.groupSize }} personnes ·
+                    {{ request.desiredStartsAt | date: 'dd/MM/yyyy HH:mm' }}
+                  </p>
+                  <p>{{ request.services }}</p>
+                  @if (request.quotedPrice) {
+                    <p><strong>Devis :</strong> {{ money(request.quotedPrice) }}</p>
+                  }
+                  @if (request.partnerMessage) {
+                    <p><strong>Réponse :</strong> {{ request.partnerMessage }}</p>
+                  }
+                  @if (request.status === 'Pending' || request.status === 'Accepted') {
+                    <div>
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-sm"
+                        [disabled]="busy()"
+                        (click)="cancelGroup(request)"
+                      >
+                        Annuler la demande
+                      </button>
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="empty">
+              <p>
                 Un mariage, un anniversaire ? Faites une demande de groupe depuis la page d’un
                 établissement.
               </p>
-            }
-          </ul>
+            </div>
+          }
+        } @else if (groups.error()) {
+          <p class="form-error" role="alert">
+            Impossible de charger vos demandes de groupe.
+            <button type="button" class="btn btn-ghost btn-sm" (click)="groups.reload()">
+              Réessayer
+            </button>
+          </p>
+        } @else {
+          <p role="status">Chargement…</p>
         }
       </section>
     </div>
@@ -414,6 +667,24 @@ export class MyExtras {
   protected readonly giftCards = resource({ loader: () => this.growth.myGiftCards() });
   protected readonly waitlist = resource({ loader: () => this.growth.myWaitlist() });
   protected readonly groups = resource({ loader: () => this.growth.myGroupBookings() });
+
+  /** Summary strip: totals over what the client already holds (zero while loading). */
+  protected readonly totalPoints = computed(() =>
+    this.loyalty.hasValue() ? this.loyalty.value().reduce((sum, card) => sum + card.points, 0) : 0,
+  );
+  protected readonly rewardsReady = computed(() =>
+    this.loyalty.hasValue()
+      ? this.loyalty.value().reduce((sum, card) => sum + card.rewardsAvailable, 0)
+      : 0,
+  );
+  protected readonly giftBalance = computed(() =>
+    this.giftCards.hasValue()
+      ? this.giftCards
+          .value()
+          .filter((card) => card.status === 'Active')
+          .reduce((sum, card) => sum + card.balance, 0)
+      : 0,
+  );
 
   protected money(amount: number): string {
     return formatMoney(amount);

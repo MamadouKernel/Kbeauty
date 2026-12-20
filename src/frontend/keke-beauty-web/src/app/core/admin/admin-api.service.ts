@@ -29,6 +29,20 @@ export interface GeoCreateInput {
   longitude?: number;
 }
 export type AppSettings = Schemas['AppSettingsDto'];
+
+/** Automatic payout parameters (SuperAdmin only). Hand-written until the API types are regenerated. */
+export interface PayoutSettings {
+  runHour: number;
+  minimumAmount: number;
+  retentionHours: number;
+  operationsEmail: string;
+  enabled: boolean;
+  /** A payout or a global run of at least this amount (XOF) needs another admin's approval. */
+  approvalThreshold: number;
+}
+export interface PayoutSettingsUpdate extends PayoutSettings {
+  reason: string;
+}
 export type Template = Schemas['TemplateDto'];
 export type ChannelsStatus = Schemas['ChannelsStatus'];
 export type LegalSummary = Schemas['LegalDocumentSummary'];
@@ -36,7 +50,58 @@ export type LegalDocumentAdmin = Schemas['LegalDocumentAdminDto'];
 export type LegalVersion = Schemas['LegalVersionDto'];
 export type LegalInput = Schemas['LegalDocumentInput'];
 export type Payout = Schemas['PayoutDto'];
-export type PayoutRun = Schemas['PayoutRunReport'];
+/** A payment a manual run did not move, and the rule that held it (hand-written until the API types are regenerated). */
+export interface HeldPayout {
+  readonly establishmentId: string;
+  readonly establishmentName: string;
+  readonly amount: number;
+  /** `retention_window`, `below_minimum`, `open_dispute`, or the error code of a refused transfer. */
+  readonly rule: string;
+  readonly reason: string;
+}
+
+/** The result of a manual run: what was paid and what was held, with the reason for each held item. */
+export interface ManualPayoutRun {
+  readonly paid: Payout[];
+  readonly held: HeldPayout[];
+  readonly total: number;
+}
+
+/** What a run would pay for one establishment, and the held rules a forced run would override. */
+export interface ManualPayoutPreviewLine {
+  readonly establishmentId: string;
+  readonly establishmentName: string;
+  readonly amount: number;
+  readonly overridden: string[];
+}
+
+export interface ManualPayoutPreview {
+  readonly lines: ManualPayoutPreviewLine[];
+  readonly held: HeldPayout[];
+  readonly total: number;
+}
+
+/** Body of a manual run. `force` is the SuperAdmin override and needs a reason. */
+export interface ManualRunInput {
+  readonly force: boolean;
+  readonly reason?: string;
+}
+
+/** A payout or a global run held for another admin's approval (HTTP 202). Hand-written until the API types are regenerated. */
+export interface PayoutApproval {
+  readonly id: string;
+  readonly establishmentId: string | null;
+  readonly establishmentName: string;
+  readonly amount: number;
+  /** `Manual` (one establishment) or `GlobalRun`. */
+  readonly kind: string;
+  readonly status: string;
+  readonly requestedAt: string;
+  readonly reason: string | null;
+  readonly forced: boolean;
+  /** False for the request of the signed-in admin: they cannot approve their own. */
+  readonly canDecide: boolean;
+}
 export type Refund = Schemas['RefundDto'];
 
 /** A transfer to a collaborator (hand-written until the API types are regenerated). */
@@ -279,6 +344,15 @@ export class AdminApiService {
     return firstValueFrom(this.http.put<AppSettings>(`${this.base}/settings`, settings));
   }
 
+  /** SuperAdmin only: the server refuses other roles with 403. */
+  payoutSettings(): Promise<PayoutSettings> {
+    return firstValueFrom(this.http.get<PayoutSettings>(`${this.base}/settings/payouts`));
+  }
+
+  updatePayoutSettings(input: PayoutSettingsUpdate): Promise<PayoutSettings> {
+    return firstValueFrom(this.http.put<PayoutSettings>(`${this.base}/settings/payouts`, input));
+  }
+
   templates(): Promise<Template[]> {
     return firstValueFrom(this.http.get<Template[]>(`${this.base}/templates`));
   }
@@ -363,13 +437,43 @@ export class AdminApiService {
     return firstValueFrom(this.http.get<Payout[]>(`${this.base}/payouts`));
   }
 
-  runPayouts(): Promise<PayoutRun> {
-    return firstValueFrom(this.http.post<PayoutRun>(`${this.base}/payouts/run`, null));
+  /** Same rules as the daily run. `force` (SuperAdmin only, with a reason) overrides the retention window and the minimum; disputes never. */
+  /** At or above the approval threshold the run is not paid: the answer is the pending request instead of a report. */
+  runPayouts(input?: ManualRunInput): Promise<ManualPayoutRun | PayoutApproval> {
+    return firstValueFrom(
+      this.http.post<ManualPayoutRun | PayoutApproval>(`${this.base}/payouts/run`, input ?? null),
+    );
   }
 
-  payEstablishment(id: string): Promise<Payout> {
+  payoutApprovals(): Promise<PayoutApproval[]> {
+    return firstValueFrom(this.http.get<PayoutApproval[]>(`${this.base}/payouts/approvals`));
+  }
+
+  approvePayout(id: string): Promise<PayoutApproval> {
     return firstValueFrom(
-      this.http.post<Payout>(`${this.base}/payouts/establishments/${id}`, null),
+      this.http.post<PayoutApproval>(`${this.base}/payouts/approvals/${id}/approve`, null),
+    );
+  }
+
+  rejectPayout(id: string, reason: string): Promise<PayoutApproval> {
+    return firstValueFrom(
+      this.http.post<PayoutApproval>(`${this.base}/payouts/approvals/${id}/reject`, { reason }),
+    );
+  }
+
+  /** What a run would pay, without moving money. A forced preview needs the same reason as the run. */
+  previewPayouts(force: boolean, reason?: string): Promise<ManualPayoutPreview> {
+    return firstValueFrom(
+      this.http.get<ManualPayoutPreview>(`${this.base}/payouts/run/preview`, {
+        params: force ? { force: 'true', reason: reason ?? '' } : {},
+      }),
+    );
+  }
+
+  /** Below the approval threshold the answer is the payout; at or above it, the pending request (HTTP 202). */
+  payEstablishment(id: string): Promise<Payout | PayoutApproval> {
+    return firstValueFrom(
+      this.http.post<Payout | PayoutApproval>(`${this.base}/payouts/establishments/${id}`, null),
     );
   }
 

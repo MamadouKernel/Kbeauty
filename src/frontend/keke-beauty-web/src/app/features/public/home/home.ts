@@ -139,8 +139,10 @@ export class Home {
     return card.rewardThreshold - (card.points % card.rewardThreshold);
   }
 
-  protected toggle(slug: string): void {
-    this.selectedSlug.update((current) => (current === slug ? null : slug));
+  /** One click on a category opens the directory filtered on it; the search form shows the same choice. */
+  protected browse(slug: string): void {
+    this.selectedSlug.set(slug);
+    void this.router.navigate(['/etablissements'], { queryParams: { categorie: slug } });
   }
 
   protected search(): void {

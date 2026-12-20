@@ -487,6 +487,14 @@ export class ProLoyalty {
   }
 
   protected redeemCard(card: GiftCard): Promise<void> {
+    const amount = formatMoney(this.debit(card));
+    if (
+      !window.confirm(
+        `Débiter ${amount} du solde de la carte ${card.code} ? Ce débit est définitif.`,
+      )
+    ) {
+      return Promise.resolve();
+    }
     return this.run(async () => {
       const updated = await this.growth.redeemGiftCard(card.id, this.debit(card));
       this.debits.update((all) =>
@@ -498,6 +506,13 @@ export class ProLoyalty {
   }
 
   protected cancelCard(card: GiftCard): Promise<void> {
+    if (
+      !window.confirm(
+        `Annuler la carte ${card.code} ? Son solde de ${formatMoney(card.balance)} ne pourra plus être utilisé. Cette action est définitive.`,
+      )
+    ) {
+      return Promise.resolve();
+    }
     return this.run(async () => {
       await this.growth.cancelGiftCard(card.id);
       this.cards.reload();

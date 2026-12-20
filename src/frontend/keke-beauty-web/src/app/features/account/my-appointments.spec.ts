@@ -160,7 +160,7 @@ describe('MyAppointments', () => {
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-        'Aucun rendez-vous à venir',
+        "Aucun rendez-vous pour l'instant",
       );
     });
   });

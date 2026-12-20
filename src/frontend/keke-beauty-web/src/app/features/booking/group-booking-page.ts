@@ -70,7 +70,11 @@ function tomorrowLocal(): string {
       <div>
         <p class="eyebrow">Réservation de groupe</p>
         <h1>
-          Un événement chez <em>{{ details.hasValue() ? details.value().name : '…' }}</em>
+          @if (details.hasValue()) {
+            Un événement chez <em>{{ details.value().name }}</em>
+          } @else {
+            Réservation de groupe
+          }
         </h1>
         <p class="hint">
           Mariage, anniversaire, sortie entre amies : décrivez votre projet, l’établissement vous

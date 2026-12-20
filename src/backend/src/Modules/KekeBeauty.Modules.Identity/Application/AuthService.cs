@@ -91,9 +91,9 @@ public sealed partial class AuthService(
     {
         var normalized = NormalizeEmail(emailAddress);
         var user = await db.Users.FirstOrDefaultAsync(u => u.Email == normalized, ct);
-        if (user is null || user.Status != UserStatus.Active)
+        if (user is null || user.Status == UserStatus.Suspended)
         {
-            return;
+            return; // a dormant account may reset its password: that is how it comes back
         }
 
         var token = IssueEmailToken(user, EmailTokenPurpose.ResetPassword, time.GetUtcNow().AddMinutes(Options.ResetPasswordMinutes));
@@ -115,6 +115,12 @@ public sealed partial class AuthService(
         }
 
         var user = await db.Users.FirstAsync(u => u.Id == emailToken.UserId, ct);
+        // A suspended account cannot be reopened through a reset link issued before the suspension (TR-E10).
+        if (user.Status == UserStatus.Suspended)
+        {
+            return Result.Failure(AuthErrors.InvalidToken);
+        }
+
         var passwordErrors = PasswordRules.Validate(request.NewPassword, user.Email);
         if (passwordErrors.Count > 0)
         {
@@ -138,7 +144,15 @@ public sealed partial class AuthService(
         var user = await db.Users.FirstOrDefaultAsync(u => u.Email == normalized, ct);
         var now = time.GetUtcNow();
 
-        if (user?.PasswordHash is null)
+        if (user is null)
+        {
+            // A distinct message on purpose: a visitor without an account must learn that, not be told the password is wrong.
+            hasher.HashPassword(DummyUser, request.Password ?? string.Empty); // equalise timing with a real check
+            Telemetry.FailedLogins.Add(1, new KeyValuePair<string, object?>("reason", "unknown_account"));
+            return Result.Failure<ChallengeResponse>(AuthErrors.UnknownAccount);
+        }
+
+        if (user.PasswordHash is null)
         {
             hasher.HashPassword(DummyUser, request.Password ?? string.Empty); // equalise timing with a real check
             Telemetry.FailedLogins.Add(1, new KeyValuePair<string, object?>("reason", "bad_credentials"));
@@ -160,7 +174,7 @@ public sealed partial class AuthService(
             return Result.Failure<ChallengeResponse>(AuthErrors.InvalidCredentials);
         }
 
-        if (user.Status != UserStatus.Active)
+        if (user.Status == UserStatus.Suspended)
         {
             return Result.Failure<ChallengeResponse>(AuthErrors.AccountSuspended);
         }
@@ -170,6 +184,8 @@ public sealed partial class AuthService(
             user.SetPassword(hasher.HashPassword(user, request.Password!));
         }
 
+        user.RecordActivity(now); // a dormant account comes back here, with its right password
+        await db.SaveChangesAsync(ct);
         return Result.Success(await StartSecondFactorAsync(user, ct, trustedDeviceToken));
     }
 
@@ -190,10 +206,16 @@ public sealed partial class AuthService(
         var user = await db.Users.FirstOrDefaultAsync(u => u.GoogleSubject == identity.Subject, ct)
             ?? await db.Users.FirstOrDefaultAsync(u => u.Email == emailAddress, ct);
 
+        // Accounts are created by e-mail sign-up only (with consent to the terms); Google can sign in to an existing account.
         if (user is null)
         {
-            user = User.Register(emailAddress, Fallback(identity.FirstName), Fallback(identity.LastName), AppRoles.Client, emailConfirmed: true, time.GetUtcNow());
-            db.Users.Add(user);
+            return Result.Failure<ChallengeResponse>(AuthErrors.SignUpByEmailRequired);
+        }
+
+        // An account already linked to another Google identity never opens through a reused e-mail address (TR-E2).
+        if (user.GoogleSubject is not null && user.GoogleSubject != identity.Subject)
+        {
+            return Result.Failure<ChallengeResponse>(AuthErrors.InvalidCredentials);
         }
 
         if (user.GoogleSubject is null)
@@ -208,12 +230,14 @@ public sealed partial class AuthService(
             user.LinkGoogle(identity.Subject);
         }
 
-        if (user.Status != UserStatus.Active)
+        if (user.Status == UserStatus.Suspended)
         {
             return Result.Failure<ChallengeResponse>(AuthErrors.AccountSuspended);
         }
 
         user.ConfirmEmail(); // Google asserted the address is verified
+        user.RecordActivity(time.GetUtcNow());
+        await db.SaveChangesAsync(ct);
         return Result.Success(await StartSecondFactorAsync(user, ct, trustedDeviceToken));
     }
 
@@ -402,6 +426,7 @@ public sealed partial class AuthService(
         var idle = await sessionPolicy.IdleTimeoutAsync(ct);
         var expires = SessionExpiry(now, current.SessionStartedAt, idle);
         var next = RefreshToken.Create(user.Id, current.SessionId, TokenService.Hash(raw), current.SessionStartedAt, now, expires, current.DeviceInfo, context.IpAddress ?? current.IpAddress);
+        user.RecordActivity(now); // a session that keeps refreshing is in use, not inactive
         db.RefreshTokens.Add(next);
         current.Revoke(now, next.Id);
         await db.SaveChangesAsync(ct);

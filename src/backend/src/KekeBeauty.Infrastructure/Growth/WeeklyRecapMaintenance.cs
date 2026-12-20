@@ -75,7 +75,7 @@ public sealed class WeeklyRecapMaintenance(
                 var honoured = await db.Appointments.AsNoTracking()
                     .Where(a => a.EstablishmentId == establishment.Id && a.Status == AppointmentStatus.Completed
                         && a.StartsAt >= from && a.StartsAt < to)
-                    .Select(a => new { a.TotalPrice, a.TipAmount, a.ClientUserId })
+                    .Select(a => new { a.TotalPrice, a.TipAmount, a.TipIsDeclared, a.ClientUserId })
                     .ToListAsync(ct);
 
                 // A quiet week: nothing to celebrate, mark it done without sending, so it is not retried all week.
@@ -85,7 +85,7 @@ public sealed class WeeklyRecapMaintenance(
                     continue;
                 }
 
-                var revenue = honoured.Sum(a => a.TotalPrice + a.TipAmount);
+                var revenue = honoured.Sum(a => a.TotalPrice + (a.TipIsDeclared ? 0m : a.TipAmount));
                 var distinctClients = honoured.Where(a => a.ClientUserId != null).Select(a => a.ClientUserId).Distinct().Count();
                 var rating = await db.Reviews.AsNoTracking()
                     .Where(r => r.EstablishmentId == establishment.Id && r.Status == ReviewStatus.Published)

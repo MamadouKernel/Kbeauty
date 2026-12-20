@@ -78,6 +78,20 @@ export interface TeamAssignment {
   readonly commissionPercent: number;
 }
 
+/** A pending invitation to become a resource's collaborator (`TeamInvitationDto`). */
+export interface TeamInvitation {
+  readonly id: string;
+  readonly resourceId: string;
+  readonly email: string;
+  readonly expiresAt: string;
+}
+
+/** The establishment and resource the invitee now works for (`TeamInvitationAcceptedDto`). */
+export interface TeamInvitationAccepted {
+  readonly establishmentId: string;
+  readonly resourceId: string;
+}
+
 export interface PayoutAccount {
   readonly configured: boolean;
   readonly operator: string | null;
@@ -239,6 +253,27 @@ export class TeamService {
   unassign(establishmentId: string, resourceId: string): Promise<void> {
     return firstValueFrom(
       this.http.delete<void>(`/api/v1/pro/establishments/${establishmentId}/team/${resourceId}`),
+    );
+  }
+
+  invitations(establishmentId: string): Promise<TeamInvitation[]> {
+    return firstValueFrom(
+      this.http.get<TeamInvitation[]>(`/api/v1/pro/establishments/${establishmentId}/team/invitations`),
+    );
+  }
+
+  cancelInvitation(establishmentId: string, invitationId: string): Promise<void> {
+    return firstValueFrom(
+      this.http.delete<void>(
+        `/api/v1/pro/establishments/${establishmentId}/team/invitations/${invitationId}`,
+      ),
+    );
+  }
+
+  /** Accepts the invitation sent by e-mail; the signed-in account must be the invited address. */
+  acceptInvitation(token: string): Promise<TeamInvitationAccepted> {
+    return firstValueFrom(
+      this.http.post<TeamInvitationAccepted>('/api/v1/team/invitations/accept', { token }),
     );
   }
 

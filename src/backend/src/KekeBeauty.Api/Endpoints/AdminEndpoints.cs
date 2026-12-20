@@ -27,6 +27,7 @@ public static class AdminEndpoints
         MapAudit(app.MapGroup("/api/v1/admin").WithTags("Admin").RequireAuthorization(AdminReviewEndpoints.AdminConfigPolicy));
         MapAdmins(app.MapGroup("/api/v1/admin/admins").WithTags("Admin").RequireAuthorization("SuperAdmin"));
         MapBackups(app.MapGroup("/api/v1/admin/backups").WithTags("Admin").RequireAuthorization("SuperAdmin"));
+        MapPayoutSettings(app.MapGroup("/api/v1/admin/settings/payouts").WithTags("Admin").RequireAuthorization("SuperAdmin"));
         return app;
     }
 
@@ -34,6 +35,17 @@ public static class AdminEndpoints
         new(user.UserId(), user.IsInRole(AppRoles.SuperAdmin), http.Connection.RemoteIpAddress?.ToString());
 
     private static IResult Respond<T>(Result<T> result) => result.IsSuccess ? Results.Ok(result.Value) : ProblemResults.From(result.Error);
+
+    /// <summary>A payout that moved answers 200; one held for a second admin answers 202 with the request.</summary>
+    private static IResult RespondPayout(Result<KekeBeauty.Infrastructure.Billing.PayoutRequestOutcome> result) =>
+        !result.IsSuccess ? ProblemResults.From(result.Error)
+        : result.Value.Request is { } request ? Results.Accepted((string?)null, request)
+        : Results.Ok(result.Value.Payout);
+
+    private static IResult RespondRun(Result<KekeBeauty.Infrastructure.Billing.PayoutRunOutcome> result) =>
+        !result.IsSuccess ? ProblemResults.From(result.Error)
+        : result.Value.Request is { } request ? Results.Accepted((string?)null, request)
+        : Results.Ok(result.Value.Report);
 
     private static IResult NoContent(Result result) => result.IsSuccess ? Results.NoContent() : ProblemResults.From(result.Error);
 
@@ -106,9 +118,9 @@ public static class AdminEndpoints
                 NoContent(await service.RemindAsync(Context(user, http), subscriptionId, ct)))
             .Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
 
-        group.MapGet("/finance/payments.csv", async ([FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, AdminFinanceService service, CancellationToken ct) =>
+        group.MapGet("/finance/payments.csv", async ([FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, ClaimsPrincipal user, HttpContext http, AdminFinanceService service, CancellationToken ct) =>
             {
-                var result = await service.PaymentsCsvAsync(from, to, ct);
+                var result = await service.PaymentsCsvAsync(Context(user, http), from, to, ct);
                 return result.IsSuccess
                     ? Results.File(System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(result.Value)).ToArray(), "text/csv; charset=utf-8", "paiements.csv")
                     : ProblemResults.From(result.Error);
@@ -121,13 +133,37 @@ public static class AdminEndpoints
         group.MapGet("/payouts", async (KekeBeauty.Infrastructure.Billing.PayoutService service, CancellationToken ct) => Results.Ok(await service.AllPayoutsAsync(ct)))
             .Produces<IReadOnlyList<KekeBeauty.Infrastructure.Billing.PayoutDto>>();
 
-        group.MapPost("/payouts/run", async (ClaimsPrincipal user, HttpContext http, KekeBeauty.Infrastructure.Billing.PayoutService service, CancellationToken ct) =>
-                Results.Ok(await service.RunAllAsync(Context(user, http), ct)))
-            .Produces<KekeBeauty.Infrastructure.Billing.PayoutRunReport>();
+        // Same rules as the daily run. "force" is the SuperAdmin override (reason required); the service refuses it for anyone else with 403.
+        // At or above the approval threshold nothing is paid: a pending request comes back with 202 for another admin to approve (AD-E3).
+        group.MapPost("/payouts/run", async ([FromBody] KekeBeauty.Infrastructure.Billing.ManualRunInput? input, ClaimsPrincipal user, HttpContext http, KekeBeauty.Infrastructure.Billing.PayoutApprovalService service, CancellationToken ct) =>
+                RespondRun(await service.RunAsync(Context(user, http), input ?? new KekeBeauty.Infrastructure.Billing.ManualRunInput(false, null), ct)))
+            .Produces<KekeBeauty.Infrastructure.Billing.ManualPayoutRunReport>().Produces<KekeBeauty.Infrastructure.Billing.PayoutApprovalDto>(StatusCodes.Status202Accepted)
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict);
 
-        group.MapPost("/payouts/establishments/{id:guid}", async (Guid id, ClaimsPrincipal user, HttpContext http, KekeBeauty.Infrastructure.Billing.PayoutService service, CancellationToken ct) =>
-                Respond(await service.PayAsync(Context(user, http), id, ct)))
-            .Produces<KekeBeauty.Infrastructure.Billing.PayoutDto>().ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status502BadGateway);
+        // What a run would pay, per establishment, before anyone confirms it. Writes nothing.
+        group.MapGet("/payouts/run/preview", async ([FromQuery] bool? force, [FromQuery] string? reason, ClaimsPrincipal user, HttpContext http, KekeBeauty.Infrastructure.Billing.PayoutService service, CancellationToken ct) =>
+                Respond(await service.PreviewManualAsync(Context(user, http), new KekeBeauty.Infrastructure.Billing.ManualRunInput(force ?? false, reason), ct)))
+            .Produces<KekeBeauty.Infrastructure.Billing.ManualPayoutPreview>().ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status403Forbidden);
+
+        group.MapPost("/payouts/establishments/{id:guid}", async (Guid id, ClaimsPrincipal user, HttpContext http, KekeBeauty.Infrastructure.Billing.PayoutApprovalService service, CancellationToken ct) =>
+                RespondPayout(await service.PayEstablishmentAsync(Context(user, http), id, ct)))
+            .Produces<KekeBeauty.Infrastructure.Billing.PayoutDto>().Produces<KekeBeauty.Infrastructure.Billing.PayoutApprovalDto>(StatusCodes.Status202Accepted)
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status502BadGateway);
+
+        // Two-person approval (AD-E3). Every finance admin sees what waits; only a SuperAdmin or an AdminAccountant decides, and never on their own request.
+        group.MapGet("/payouts/approvals", async (ClaimsPrincipal user, HttpContext http, KekeBeauty.Infrastructure.Billing.PayoutApprovalService service, CancellationToken ct) =>
+                Results.Ok(await service.PendingAsync(Context(user, http), ct)))
+            .Produces<IReadOnlyList<KekeBeauty.Infrastructure.Billing.PayoutApprovalDto>>();
+
+        group.MapPost("/payouts/approvals/{id:guid}/approve", async (Guid id, ClaimsPrincipal user, HttpContext http, KekeBeauty.Infrastructure.Billing.PayoutApprovalService service, CancellationToken ct) =>
+                Respond(await service.ApproveAsync(Context(user, http), id, ct)))
+            .RequireAuthorization(AdminReviewEndpoints.PayoutApproverPolicy)
+            .Produces<KekeBeauty.Infrastructure.Billing.PayoutApprovalDto>().ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status502BadGateway);
+
+        group.MapPost("/payouts/approvals/{id:guid}/reject", async (Guid id, [FromBody] KekeBeauty.Infrastructure.Billing.PayoutRejectionInput? input, ClaimsPrincipal user, HttpContext http, KekeBeauty.Infrastructure.Billing.PayoutApprovalService service, CancellationToken ct) =>
+                Respond(await service.RejectAsync(Context(user, http), id, input ?? new KekeBeauty.Infrastructure.Billing.PayoutRejectionInput(null), ct)))
+            .RequireAuthorization(AdminReviewEndpoints.PayoutApproverPolicy)
+            .Produces<KekeBeauty.Infrastructure.Billing.PayoutApprovalDto>().ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapGet("/collaborator-payouts", async (KekeBeauty.Infrastructure.Billing.CollaboratorPayoutService service, CancellationToken ct) => Results.Ok(await service.AllAsync(ct)))
             .Produces<IReadOnlyList<KekeBeauty.Infrastructure.Billing.CollaboratorPayoutDto>>();
@@ -234,6 +270,17 @@ public static class AdminEndpoints
                 CancellationToken ct) =>
                 Results.Ok(await service.ListAsync(new AuditFilter(action, entityType, entityId, actorId, from, to), page, pageSize, ct)))
             .Produces<PageOf<AuditEntryDto>>();
+
+    // SuperAdmin only, for reading and writing: the payout parameters move money. Every save is audited with the actor, old and new values and a reason.
+    private static void MapPayoutSettings(RouteGroupBuilder group)
+    {
+        group.MapGet("/", async (PayoutSettingsService service, CancellationToken ct) => Results.Ok(await service.GetAsync(ct)))
+            .Produces<PayoutSettingsDto>();
+
+        group.MapPut("/", async (PayoutSettingsUpdate input, ClaimsPrincipal user, HttpContext http, PayoutSettingsService service, CancellationToken ct) =>
+                Respond(await service.UpdateAsync(Context(user, http), input, ct)))
+            .Produces<PayoutSettingsDto>().ProducesProblem(StatusCodes.Status400BadRequest);
+    }
 
     private static void MapBackups(RouteGroupBuilder group)
     {

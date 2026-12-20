@@ -79,7 +79,7 @@ public sealed class CommissionService(KekeBeautyDbContext db, TimeProvider time)
 
         // Conditional write: two simultaneous requests cannot both succeed.
         var changed = await db.Appointments.Where(a => a.Id == appointmentId && a.TipAmount == 0)
-            .ExecuteUpdateAsync(set => set.SetProperty(a => a.TipAmount, amount), ct);
+            .ExecuteUpdateAsync(set => set.SetProperty(a => a.TipAmount, amount).SetProperty(a => a.TipIsDeclared, true), ct);
         return changed == 0 ? Result.Failure<decimal>(AlreadyTipped) : Result.Success(amount);
     }
 

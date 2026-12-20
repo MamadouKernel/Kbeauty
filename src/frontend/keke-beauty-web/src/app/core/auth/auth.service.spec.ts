@@ -10,7 +10,7 @@ import {
 } from '@angular/router';
 import { vi } from 'vitest';
 import { AuthResponse } from './auth.models';
-import { authGuard, guestGuard, roleGuard, safeReturnUrl } from './auth.guards';
+import { authGuard, defaultLandingFor, guestGuard, roleGuard, safeReturnUrl } from './auth.guards';
 import { authInterceptor } from './auth.interceptor';
 import { AuthService } from './auth.service';
 
@@ -280,7 +280,13 @@ describe('route guards', () => {
     expect(TestBed.runInInjectionContext(() => authGuard(route, state))).toBe(true);
     expect(
       (TestBed.runInInjectionContext(() => guestGuard(route, state)) as UrlTree).toString(),
-    ).toBe('/compte');
+    ).toBe('/mon-espace');
+  });
+
+  it('sends salon staff without owner rights to their planning', () => {
+    expect(defaultLandingFor(['PartnerStaff'])).toBe('/equipe');
+    expect(defaultLandingFor(['PartnerStaff', 'PartnerOwner'])).toBe('/mon-espace');
+    expect(defaultLandingFor(['Client'])).toBe('/mon-espace');
   });
 
   it('role guard only admits the listed roles', () => {
@@ -297,10 +303,10 @@ describe('route guards', () => {
   it.each([
     ['/compte', '/compte'],
     ['/pro/agenda', '/pro/agenda'],
-    ['//evil.example', '/compte'],
-    ['https://evil.example', '/compte'],
-    ['javascript:alert(1)', '/compte'],
-    [null, '/compte'],
+    ['//evil.example', '/mon-espace'],
+    ['https://evil.example', '/mon-espace'],
+    ['javascript:alert(1)', '/mon-espace'],
+    [null, '/mon-espace'],
   ])('only follows same-site return URLs (%s)', (candidate, expected) => {
     expect(safeReturnUrl(candidate)).toBe(expected);
   });

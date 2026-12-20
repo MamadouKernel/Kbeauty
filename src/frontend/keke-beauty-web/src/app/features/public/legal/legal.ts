@@ -92,8 +92,11 @@ const OTHERS: Record<LegalSlug, readonly { slug: LegalSlug; label: string }[]> =
           Version {{ d.version }} · mise à jour le {{ d.updatedAt | date: 'dd/MM/yyyy' }}
         </p>
       } @else if (document.error()) {
-        <h1>Document indisponible</h1>
-        <p>Ce texte n'est pas encore publié. Merci de revenir plus tard ou de nous contacter.</p>
+        <h1>Texte indisponible</h1>
+        <p class="form-error" role="alert">Impossible de charger ce texte pour le moment.</p>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="document.reload()">
+          Réessayer
+        </button>
       } @else {
         <p role="status">Chargement…</p>
       }

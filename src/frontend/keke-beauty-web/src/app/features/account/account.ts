@@ -60,12 +60,6 @@ const ROLE_LABELS: Record<string, string> = {
       background: var(--kb-card);
       box-shadow: var(--shadow-soft);
     }
-    .quick {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin: 0.75rem 0 0;
-    }
     .grid {
       display: grid;
       gap: 1.5rem;
@@ -143,11 +137,6 @@ const ROLE_LABELS: Record<string, string> = {
         <header>
           <p class="eyebrow">Mon compte</p>
           <h1>Bonjour {{ me.firstName }}</h1>
-          <p class="quick">
-            <a class="btn btn-ghost btn-sm" routerLink="/compte/rendez-vous">Mes rendez-vous</a>
-            <a class="btn btn-ghost btn-sm" routerLink="/compte/favoris">Mes favoris</a>
-            <a class="btn btn-ghost btn-sm" routerLink="/compte/fidelite">Fidélité et demandes</a>
-          </p>
           <div class="meta">
             @for (role of me.roles; track role) {
               <span class="chip">{{ roleLabel(role) }}</span>

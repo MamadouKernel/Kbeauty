@@ -1,38 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-
-interface Section {
-  readonly path: string;
-  readonly label: string;
-  readonly roles: readonly string[];
-}
-
-const ALL_ADMIN = ['SuperAdmin', 'Admin', 'AdminKyc', 'AdminSupport', 'AdminAccountant'] as const;
-
-const SECTIONS: readonly Section[] = [
-  { path: '/admin/kyc', label: 'Dossiers KYC', roles: ['SuperAdmin', 'Admin', 'AdminKyc'] },
-  {
-    path: '/admin/utilisateurs',
-    label: 'Utilisateurs',
-    roles: ['SuperAdmin', 'Admin', 'AdminSupport'],
-  },
-  {
-    path: '/admin/etablissements',
-    label: 'Établissements',
-    roles: ['SuperAdmin', 'Admin', 'AdminKyc', 'AdminSupport'],
-  },
-  {
-    path: '/admin/finances',
-    label: 'Finances',
-    roles: ['SuperAdmin', 'Admin', 'AdminAccountant'],
-  },
-  { path: '/admin/litiges', label: 'Litiges', roles: ['SuperAdmin', 'Admin', 'AdminSupport'] },
-  { path: '/admin/avis', label: 'Avis', roles: ['SuperAdmin', 'Admin', 'AdminSupport'] },
-  { path: '/admin/parametres', label: 'Paramètres', roles: ['SuperAdmin', 'Admin'] },
-  { path: '/admin/journal', label: 'Journal d’audit', roles: ALL_ADMIN },
-  { path: '/admin/administrateurs', label: 'Administrateurs', roles: ['SuperAdmin'] },
-];
+import { adminSectionsFor } from './admin-sections';
 
 /** Frame of the back-office: section navigation above the routed page. */
 @Component({
@@ -103,8 +72,5 @@ const SECTIONS: readonly Section[] = [
 export class AdminShell {
   private readonly auth = inject(AuthService);
 
-  protected readonly sections = computed(() => {
-    const userRoles = this.auth.user()?.roles ?? [];
-    return SECTIONS.filter((s) => s.roles.some((r) => userRoles.includes(r)));
-  });
+  protected readonly sections = computed(() => adminSectionsFor(this.auth.user()?.roles));
 }

@@ -23,6 +23,9 @@ internal static class TestAccounts
 
     public static Task<UserSession> ClientAsync(ApiFixture api) => SignUpAsync(api, "Client", promoteTo: null);
 
+    /// <summary>A plain client who signs up with this exact e-mail address (an invitation was sent to it before the account existed).</summary>
+    public static Task<UserSession> ClientWithEmailAsync(ApiFixture api, string address) => SignUpAsync(api, "Client", promoteTo: null, address: address);
+
     public static Task<UserSession> PartnerAsync(ApiFixture api, string firstName = "Awa", string lastName = "Koné") =>
         SignUpAsync(api, "PartnerOwner", promoteTo: null, firstName, lastName);
 
@@ -34,6 +37,9 @@ internal static class TestAccounts
 
     /// <summary>A fresh SuperAdmin (the seeded one is left alone for the same reason).</summary>
     public static Task<UserSession> SuperAdminAsync(ApiFixture api) => SignUpAsync(api, "Client", promoteTo: "SuperAdmin");
+
+    /// <summary>A fresh AdminAccountant: the second person who approves a large payout.</summary>
+    public static Task<UserSession> AccountantAsync(ApiFixture api) => SignUpAsync(api, "Client", promoteTo: "AdminAccountant");
 
     public static byte[] Png(int width = 800, int height = 600)
     {
@@ -51,10 +57,10 @@ internal static class TestAccounts
         return new MultipartFormDataContent { { content, "file", fileName } };
     }
 
-    private static async Task<UserSession> SignUpAsync(ApiFixture api, string role, string? promoteTo, string firstName = "Awa", string lastName = "Koné")
+    private static async Task<UserSession> SignUpAsync(ApiFixture api, string role, string? promoteTo, string firstName = "Awa", string lastName = "Koné", string? address = null)
     {
         var client = api.CreateClient();
-        var email = $"{role.ToLowerInvariant()}{Guid.NewGuid():N}@example.com";
+        var email = address ?? $"{role.ToLowerInvariant()}{Guid.NewGuid():N}@example.com";
 
         (await client.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequest(email, Password, firstName, lastName, role, true))).EnsureSuccessStatusCode();
 

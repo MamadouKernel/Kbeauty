@@ -26,6 +26,7 @@ public sealed class ReviewService(
     public static readonly Error DocumentNotFound = new("document.not_found", "Pièce introuvable.");
     public static readonly Error NotPending = new("review.not_pending", "Ce dossier a déjà fait l'objet d'une décision.");
     public static readonly Error IdentityNotValid = new("review.identity_not_valid", "La pièce d'identité du gérant n'est pas en attente de validation : demandez des corrections.");
+    public static readonly Error IdentityDocumentsMissing = new("review.documents_missing", "Le recto et le verso de la pièce d'identité sont requis avant approbation.");
 
     private readonly string _mediaBaseUrl = MediaUrls.BaseUrl(configuration);
 
@@ -165,9 +166,22 @@ public sealed class ReviewService(
 
         var establishment = await db.Establishments.FirstAsync(e => e.Id == review.EstablishmentId, ct);
         var ownerId = establishment.OwnerUserId;
+        if (ownerId == adminId)
+        {
+            // Separation of duties (AD-E2): nobody approves their own salon.
+            return Result.Failure<ReviewInfo>(PartnerErrors.Invalid("Vous ne pouvez pas décider du dossier de votre propre établissement."));
+        }
+
         var identity = ownerId is null ? null : await db.KycIdentities.FirstOrDefaultAsync(k => k.UserId == ownerId, ct);
         var identityPending = identity?.Status == KycStatus.PendingReview;
         var now = time.GetUtcNow();
+
+        var status = decision switch
+        {
+            "approve" => KycStatus.Approved,
+            "reject" => KycStatus.Rejected,
+            _ => KycStatus.ChangesRequested,
+        };
 
         switch (decision)
         {
@@ -177,25 +191,37 @@ public sealed class ReviewService(
                     return Result.Failure<ReviewInfo>(IdentityNotValid);
                 }
 
-                review.Status = KycStatus.Approved;
+                if (!identity.HasRequiredDocuments)
+                {
+                    return Result.Failure<ReviewInfo>(IdentityDocumentsMissing);
+                }
+
                 establishment.Status = EstablishmentStatus.Active;
                 Review(identity, KycStatus.Approved, null, identityPending);
                 break;
             case "reject":
-                review.Status = KycStatus.Rejected;
                 establishment.Status = EstablishmentStatus.Rejected;
                 Review(identity, KycStatus.Rejected, comment, identityPending);
                 break;
             default:
-                review.Status = KycStatus.ChangesRequested;
                 establishment.Status = EstablishmentStatus.Draft;
                 Review(identity, KycStatus.ChangesRequested, comment, identityPending);
                 break;
         }
 
-        review.Comment = comment;
-        review.ReviewedBy = adminId;
-        review.ReviewedAt = now;
+        // Atomic claim (AD-E6): two admins deciding at once cannot both win. The conditional write only matches a still-pending file.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var claimed = await db.EstablishmentReviews
+            .Where(r => r.Id == reviewId && r.Status == KycStatus.PendingReview)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(r => r.Status, status)
+                .SetProperty(r => r.Comment, comment)
+                .SetProperty(r => r.ReviewedBy, adminId)
+                .SetProperty(r => r.ReviewedAt, now), ct);
+        if (claimed == 0)
+        {
+            return Result.Failure<ReviewInfo>(NotPending);
+        }
 
         db.AuditLogs.Add(new AuditLog
         {
@@ -203,20 +229,21 @@ public sealed class ReviewService(
             Action = "kyc.decision",
             EntityType = "EstablishmentReview",
             EntityId = reviewId,
-            Data = JsonSerializer.Serialize(new { decision = review.Status.ToString(), hasComment = comment is not null }),
+            Data = JsonSerializer.Serialize(new { decision = status.ToString(), hasComment = comment is not null }),
             Ip = ip,
             At = now,
         });
         await db.SaveChangesAsync(ct);
 
-        if (review.Status == KycStatus.Approved)
+        if (status == KycStatus.Approved)
         {
             // A published establishment can take bookings as soon as its owner enables them (PRD AGD-05).
             await Scheduling.ResourceService.EnsureDefaultAsync(db, establishment.Id, now, ct);
         }
 
-        await NotifyOwnerAsync(ownerId, establishment.Name, review.Status, comment, ct);
-        return Result.Success(new ReviewInfo(review.Status.ToString(), comment, review.SubmittedAt, now));
+        await transaction.CommitAsync(ct);
+        await NotifyOwnerAsync(ownerId, establishment.Name, status, comment, ct);
+        return Result.Success(new ReviewInfo(status.ToString(), comment, review.SubmittedAt, now));
 
         void Review(KycIdentity? target, KycStatus status, string? note, bool applies)
         {

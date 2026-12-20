@@ -3,7 +3,12 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Password } from 'primeng/password';
-import { problemMessage } from '../../../core/auth/auth.models';
+import {
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_PATTERN,
+  problemCode,
+  problemMessage,
+} from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 
 @Component({
@@ -38,7 +43,11 @@ import { AuthService } from '../../../core/auth/auth.service';
             <p class="auth-lead">10 caractères minimum, avec au moins une lettre et un chiffre.</p>
             @if (form.controls.password.invalid && form.controls.password.touched) {
               <p class="field-error" role="alert">
-                Le mot de passe doit contenir au moins 10 caractères.
+                @if (form.controls.password.hasError('minlength')) {
+                  Le mot de passe doit contenir au moins 10 caractères.
+                } @else {
+                  Le mot de passe ne respecte pas les règles.
+                }
               </p>
             }
           </div>
@@ -64,7 +73,14 @@ export class ResetPassword {
   protected readonly error = signal('');
 
   protected readonly form = inject(NonNullableFormBuilder).group({
-    password: ['', [Validators.required, Validators.minLength(10)]],
+    password: [
+      '',
+      [
+        Validators.required,
+        Validators.minLength(PASSWORD_MIN_LENGTH),
+        Validators.pattern(PASSWORD_PATTERN),
+      ],
+    ],
   });
 
   protected async submit(): Promise<void> {
@@ -79,7 +95,15 @@ export class ResetPassword {
       await this.auth.resetPassword(this.token, this.form.getRawValue().password);
       this.done.set(true);
     } catch (error) {
-      this.error.set(problemMessage(error, 'Ce lien est invalide ou a expiré.'));
+      const passwordRejected = problemCode(error) === 'auth.weak_password';
+      this.error.set(
+        problemMessage(
+          error,
+          passwordRejected
+            ? 'Le mot de passe ne respecte pas les règles.'
+            : 'Ce lien est invalide ou a expiré.',
+        ),
+      );
     } finally {
       this.busy.set(false);
     }
