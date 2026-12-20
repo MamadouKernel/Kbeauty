@@ -59,7 +59,7 @@ public sealed class WinipayPayoutGateway(HttpClient http, IOptions<PaymentsOptio
             { new StringContent(recipients), "recipients" },
         };
 
-        using var document = await PostAsync("payout/standard/create", form, cancellationToken);
+        using var document = await PostAsync("payout/standard/create", form, cancellationToken, sending: true);
         var root = document.RootElement;
         if (Succeeded(root) && root.TryGetProperty("results", out var results) && Text(results, "uuid") is { Length: > 0 } uuid)
         {
@@ -77,7 +77,7 @@ public sealed class WinipayPayoutGateway(HttpClient http, IOptions<PaymentsOptio
         }
 
         using var form = new MultipartFormDataContent { { new StringContent(Settings.Env), "env" } };
-        using var document = await PostAsync($"payout/standard/detail/{Uri.EscapeDataString(providerReference)}", form, cancellationToken);
+        using var document = await PostAsync($"payout/standard/detail/{Uri.EscapeDataString(providerReference)}", form, cancellationToken, sending: false);
         var root = document.RootElement;
         if (!Succeeded(root) || !root.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Object)
         {
@@ -106,7 +106,8 @@ public sealed class WinipayPayoutGateway(HttpClient http, IOptions<PaymentsOptio
         return all.All(s => s == "success") ? PayoutState.Succeeded : PayoutState.Pending;
     }
 
-    private async Task<JsonDocument> PostAsync(string path, HttpContent content, CancellationToken ct)
+    /// <param name="sending">A failure while creating a transfer leaves its outcome unknown (it may have left); while reading one, it is only unreachable.</param>
+    private async Task<JsonDocument> PostAsync(string path, HttpContent content, CancellationToken ct, bool sending)
     {
         try
         {
@@ -116,6 +117,10 @@ public sealed class WinipayPayoutGateway(HttpClient http, IOptions<PaymentsOptio
             message.Headers.Accept.ParseAdd("application/json");
             using var response = await http.SendAsync(message, ct);
             return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        }
+        catch (Exception ex) when (sending && ex is HttpRequestException or JsonException or TaskCanceledException)
+        {
+            throw new PayoutOutcomeUnknownException("WiniPayer gave no readable answer to the transfer: it may have been sent.", ex);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
         {
@@ -152,6 +157,9 @@ public sealed class FakePayoutGateway : IPayoutGateway
     /// <summary>Test hook: transfers are refused at creation (provider refusal).</summary>
     public bool Refuse { get; set; }
 
+    /// <summary>Test hook: the transfer leaves but the answer is lost (timeout).</summary>
+    public bool LoseAnswer { get; set; }
+
     /// <summary>Test hook: the state a new transfer takes (Succeeded by default, Pending to simulate a slow operator).</summary>
     public PayoutState NextState { get; set; } = PayoutState.Succeeded;
 
@@ -164,6 +172,11 @@ public sealed class FakePayoutGateway : IPayoutGateway
 
         Sent.Enqueue(request);
         _transfers[request.TransactionId] = NextState;
+        if (LoseAnswer)
+        {
+            throw new PayoutOutcomeUnknownException("fake: no answer");
+        }
+
         return Task.FromResult<string?>($"fake-{request.TransactionId}");
     }
 

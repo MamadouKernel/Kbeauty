@@ -94,6 +94,7 @@ public sealed class PayoutApprovalTests(ApiFixture api)
     private async Task CleanupAsync(UserSession admin, UserSession client, Salon salon)
     {
         Payouts.Refuse = false;
+        Payouts.LoseAnswer = false;
         Payouts.NextState = PayoutState.Succeeded;
         admin.Dispose();
         client.Dispose();
@@ -174,6 +175,61 @@ public sealed class PayoutApprovalTests(ApiFixture api)
             (await accountant.Client.PostAsync($"{ApprovalsRoute}/{request.Id}/approve", null)).StatusCode.Should().Be(HttpStatusCode.Conflict, "an approved request is never paid twice");
             Payouts.Sent.Count.Should().Be(sentBefore + 1);
             (await PayoutsOfAsync(salon.Id)).Should().Be(1);
+        }
+        finally
+        {
+            await CleanupAsync(admin, client, salon);
+        }
+    }
+
+    [Fact]
+    public async Task A_transfer_whose_answer_is_lost_stays_pending_and_is_never_sent_twice()
+    {
+        var (admin, salon, client) = await ArrangeAsync(threshold: Price + 1);
+        try
+        {
+            Payouts.LoseAnswer = true;
+            Payouts.NextState = PayoutState.Pending;
+            var sentBefore = Payouts.Sent.Count;
+
+            var first = await admin.Client.PostAsync($"{PayRoute}/{salon.Id}", null);
+            first.StatusCode.Should().Be(HttpStatusCode.OK, await first.Content.ReadAsStringAsync());
+            (await first.Content.ReadFromJsonAsync<PayoutDto>())!.Status.Should().Be("Pending", "the transfer may have left: it is not released");
+
+            (await admin.Client.PostAsync($"{PayRoute}/{salon.Id}", null)).StatusCode.Should().NotBe(HttpStatusCode.OK);
+            await using (var scope = api.Services.CreateAsyncScope())
+            {
+                await scope.ServiceProvider.GetRequiredService<PayoutService>().RunDueAsync(CancellationToken.None);
+            }
+            Payouts.Sent.Count.Should().Be(sentBefore + 1, "the money held by the pending transfer is never sent again");
+            (await PayoutsOfAsync(salon.Id)).Should().Be(1);
+        }
+        finally
+        {
+            await CleanupAsync(admin, client, salon);
+        }
+    }
+
+    [Fact]
+    public async Task An_approval_never_pays_more_than_the_approved_amount()
+    {
+        var (admin, salon, client) = await ArrangeAsync(threshold: Price);
+        using var accountant = await TestAccounts.AccountantAsync(api);
+        try
+        {
+            var request = await PendingRequestAsync(admin, await admin.Client.PostAsync($"{PayRoute}/{salon.Id}", null));
+            // The balance grew after the request: it now exceeds the amount the second admin is shown.
+            await WithDbAsync(db => db.PayoutApprovalRequests.Where(r => r.Id == request.Id).ExecuteUpdateAsync(set => set.SetProperty(r => r.Amount, Price - 1)));
+            var sentBefore = Payouts.Sent.Count;
+
+            var approved = await accountant.Client.PostAsync($"{ApprovalsRoute}/{request.Id}/approve", null);
+
+            approved.StatusCode.Should().Be(HttpStatusCode.Conflict, await approved.Content.ReadAsStringAsync());
+            (await TestTeam.ErrorCodeAsync(approved)).Should().Be("payout.approval.amount_changed");
+            Payouts.Sent.Count.Should().Be(sentBefore, "nothing is transferred beyond what was approved");
+            (await PayoutsOfAsync(salon.Id)).Should().Be(0);
+            (await WithDbAsync(db => db.PayoutApprovalRequests.Where(r => r.Id == request.Id).Select(r => r.Status).SingleAsync()))
+                .Should().Be(Modules.Billing.Domain.PayoutApprovalStatus.Pending, "the request stays open, to be rejected and requested again");
         }
         finally
         {

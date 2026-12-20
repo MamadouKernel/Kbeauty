@@ -84,4 +84,10 @@ public sealed class PayoutOptions
 
     /// <summary>A manual payout or a global run of at least this amount (XOF) needs a second admin's approval (<c>payouts.approval_threshold</c>).</summary>
     public decimal ApprovalThreshold { get; init; } = 500000;
+
+    /// <summary>
+    /// A collaborator's amount (XOF) of at least this value is held by the daily run until a second admin approves it (<c>payouts.collaborator_approval_threshold</c>).
+    /// Separate from <see cref="ApprovalThreshold"/>: 0 means every collaborator payout needs approval.
+    /// </summary>
+    public decimal CollaboratorApprovalThreshold { get; init; } = 500000;
 }

@@ -87,8 +87,8 @@ import {
         <h1>Équipe et <em>commissions</em></h1>
         <p class="hint">
           Une collaboratrice reçoit une invitation par e-mail et la accepte depuis son propre compte
-          Keke Beauty ; elle ne voit alors que ses rendez-vous. Si elle n'a pas encore de compte, elle
-          doit d'abord s'inscrire avec la même adresse.
+          Keke Beauty ; elle ne voit alors que ses rendez-vous. Si elle n'a pas encore de compte,
+          elle doit d'abord s'inscrire avec la même adresse.
         </p>
       </div>
 

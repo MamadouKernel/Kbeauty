@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppSettings, PayoutSettings } from '../../../core/admin/admin-api.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { GeneralTab } from './general-tab';
@@ -29,6 +29,7 @@ const PAYOUTS: PayoutSettings = {
   operationsEmail: 'ops@example.com',
   enabled: true,
   approvalThreshold: 500000,
+  collaboratorApprovalThreshold: 500000,
 };
 
 describe('GeneralTab payout block', () => {

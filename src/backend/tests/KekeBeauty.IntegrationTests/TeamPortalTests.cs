@@ -284,6 +284,50 @@ public sealed class TeamPortalTests(ApiFixture api)
         }
     }
 
+    [Fact]
+    public async Task A_treatment_that_runs_over_is_still_finished_after_the_maintenance_completed_it()
+    {
+        using var admin = await TestAccounts.AdminAsync(api);
+        var salon = await TestSalons.PublishAsync(api, admin, autoConfirm: true);
+        using var staff = await TestAccounts.ClientAsync(api);
+        using var client = await TestAccounts.ClientAsync(api);
+
+        try
+        {
+            var team = $"/api/v1/pro/establishments/{salon.Id}/team";
+            var resource = (await salon.Owner.Client.GetFromJsonAsync<List<TeamMemberDto>>(team))!.Single();
+            await TestTeam.LinkAsync(api, salon, resource.ResourceId, staff, 30);
+            var booked = await client.Client.PostAsJsonAsync("/api/v1/appointments",
+                new BookingRequest(salon.Id, [salon.ServiceHour], null, TestSalons.NextOpenDay(api), "07 00 00 12 34", null));
+            var appointment = (await booked.Content.ReadFromJsonAsync<AppointmentDto>())!;
+
+            // Started 30 minutes ago, then completed by the maintenance at its end time while the treatment went on.
+            await SetAsync(appointment.Id, Modules.Scheduling.Domain.AppointmentStatus.Completed);
+            var finish = $"/api/v1/team/appointments/{appointment.Id}/finish";
+            (await staff.Client.PostAsync(finish, null)).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await staff.Client.PostAsync(finish, null)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+            // A cancelled visit is never finished.
+            await SetAsync(appointment.Id, Modules.Scheduling.Domain.AppointmentStatus.CancelledByClient);
+            (await staff.Client.PostAsync(finish, null)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+        finally
+        {
+            await TestCleanup.DeleteEstablishmentsAsync(api, salon.Owner.UserId);
+        }
+    }
+
+    private async Task SetAsync(Guid appointmentId, Modules.Scheduling.Domain.AppointmentStatus status)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<KekeBeautyDbContext>();
+        var started = DateTimeOffset.UtcNow.AddMinutes(-30);
+        await db.Appointments.Where(a => a.Id == appointmentId).ExecuteUpdateAsync(set => set
+            .SetProperty(a => a.Status, status)
+            .SetProperty(a => a.StartedAt, started)
+            .SetProperty(a => a.FinishedAt, (DateTimeOffset?)null));
+    }
+
     private async Task<List<string>> RolesOfAsync(Guid userId)
     {
         await using var scope = api.Services.CreateAsyncScope();

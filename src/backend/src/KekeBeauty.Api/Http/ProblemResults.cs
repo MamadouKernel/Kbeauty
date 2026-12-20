@@ -13,7 +13,7 @@ public static class ProblemResults
     public static int StatusFor(string code) => code switch
     {
         _ when code.EndsWith(".not_found", StringComparison.Ordinal) => StatusCodes.Status404NotFound,
-        "backup.not_ready" or "payout.disabled" or "payout.approval.already_pending" => StatusCodes.Status409Conflict,
+        "backup.not_ready" or "payout.disabled" or "payout.approval.already_pending" or "payout.approval.amount_changed" => StatusCodes.Status409Conflict,
         "file.too_large" or "media.video_too_large" => StatusCodes.Status413PayloadTooLarge,
         "plan.feature_required" => StatusCodes.Status402PaymentRequired,
         "admin.forbidden" or "pass.foreign" => StatusCodes.Status403Forbidden,

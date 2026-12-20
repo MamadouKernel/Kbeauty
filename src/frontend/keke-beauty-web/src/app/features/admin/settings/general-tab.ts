@@ -258,6 +258,22 @@ import { problemMessage } from '../../../core/auth/auth.models';
                   </small>
                 </label>
                 <label class="field">
+                  Seuil d'approbation des versements aux collaboratrices (XOF)
+                  <input
+                    class="admin-input"
+                    type="number"
+                    name="payoutCollaboratorApprovalThreshold"
+                    min="0"
+                    max="100000000"
+                    required
+                    [(ngModel)]="payoutForm.collaboratorApprovalThreshold"
+                  />
+                  <small class="hint">
+                    À partir de ce montant, le versement automatique d'une collaboratrice attend
+                    l'approbation d'un autre administrateur (0 à 100 000 000).
+                  </small>
+                </label>
+                <label class="field">
                   Délai après la fin du rendez-vous (heures)
                   <input
                     class="admin-input"
@@ -367,6 +383,7 @@ export class GeneralTab {
     operationsEmail: '',
     enabled: true,
     approvalThreshold: 500000,
+    collaboratorApprovalThreshold: 500000,
     reason: '',
   };
 
@@ -398,6 +415,7 @@ export class GeneralTab {
         operationsEmail: f.operationsEmail.trim(),
         enabled: f.enabled,
         approvalThreshold: Number(f.approvalThreshold),
+        collaboratorApprovalThreshold: Number(f.collaboratorApprovalThreshold),
         reason: f.reason.trim(),
       });
       this.payoutForm = { ...saved, reason: '' };

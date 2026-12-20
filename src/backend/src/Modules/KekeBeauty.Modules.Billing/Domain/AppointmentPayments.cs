@@ -120,6 +120,9 @@ public enum PayoutApprovalKind
 
     /// <summary>The back-office run over every establishment.</summary>
     GlobalRun,
+
+    /// <summary>One collaborator's amount in one establishment, held by the daily run (<c>payouts.collaborator_approval_threshold</c>).</summary>
+    CollaboratorRun,
 }
 
 public enum PayoutApprovalStatus
@@ -132,10 +135,14 @@ public enum PayoutApprovalStatus
 /// <summary>
 /// A payout at or above the approval threshold, waiting for a second admin. Nothing moves while it is pending; approving it runs the payout
 /// (once), rejecting it ends it with a reason. <see cref="EstablishmentId"/> is null for a global run.
+/// <see cref="CollaboratorUserId"/> is set only for a <see cref="PayoutApprovalKind.CollaboratorRun"/> (the collaborator paid, in <see cref="EstablishmentId"/>).
 /// </summary>
 public sealed class PayoutApprovalRequest : Entity
 {
     public Guid? EstablishmentId { get; init; }
+
+    /// <summary>The collaborator whose amount is held, for a <see cref="PayoutApprovalKind.CollaboratorRun"/> request.</summary>
+    public Guid? CollaboratorUserId { get; init; }
     public required decimal Amount { get; init; }
     public required PayoutApprovalKind Kind { get; init; }
     public required Guid RequestedBy { get; init; }

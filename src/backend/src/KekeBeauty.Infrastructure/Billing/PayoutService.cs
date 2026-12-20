@@ -364,6 +364,12 @@ public sealed class PayoutService(
             await ReleaseAsync(payout, ex.Message, ct);
             return Result.Failure<PayoutDto>(PayoutErrors.GatewayRefused);
         }
+        catch (PayoutOutcomeUnknownException ex)
+        {
+            // It may have left: never released, so never sent twice. It stays pending until the operator is checked.
+            logger.LogError(ex, "Payout {Payout} to establishment {Establishment}: no answer from the operator, check it by hand", payoutId, establishmentId);
+            return Result.Success(Map(payout, establishment.Name));
+        }
 
         await CheckAsync(payout, establishment.Name, establishment.OwnerUserId, ct);
         return Result.Success(Map(payout, establishment.Name));

@@ -258,7 +258,9 @@ export class TeamService {
 
   invitations(establishmentId: string): Promise<TeamInvitation[]> {
     return firstValueFrom(
-      this.http.get<TeamInvitation[]>(`/api/v1/pro/establishments/${establishmentId}/team/invitations`),
+      this.http.get<TeamInvitation[]>(
+        `/api/v1/pro/establishments/${establishmentId}/team/invitations`,
+      ),
     );
   }
 

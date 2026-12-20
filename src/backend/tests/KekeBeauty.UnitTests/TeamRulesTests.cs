@@ -53,11 +53,14 @@ public sealed class TeamRulesTests
 
     [Theory]
     [InlineData(AppointmentStatus.Pending)]
-    [InlineData(AppointmentStatus.Completed)]
     [InlineData(AppointmentStatus.NoShow)]
     [InlineData(AppointmentStatus.CancelledByClient)]
     public void Only_a_confirmed_appointment_can_be_started(AppointmentStatus status) =>
         TeamService.CanStart(Booking(status, TimeSpan.Zero), Now).Should().BeFalse();
+
+    [Fact]
+    public void A_late_start_is_still_allowed_once_the_maintenance_has_completed_the_appointment() =>
+        TeamService.CanStart(Booking(AppointmentStatus.Completed, TimeSpan.FromMinutes(-90)), Now).Should().BeTrue();
 
     [Fact]
     public void A_started_or_unpaid_appointment_cannot_be_started_again()

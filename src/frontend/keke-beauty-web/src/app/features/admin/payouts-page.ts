@@ -160,7 +160,14 @@ const OVERRIDE_LABELS: Record<string, string> = {
             <ul>
               @for (a of approvals.value(); track a.id) {
                 <li>
-                  {{ a.kind === 'GlobalRun' ? 'Lancement global' : a.establishmentName }} :
+                  {{
+                    a.kind === 'GlobalRun'
+                      ? 'Lancement global'
+                      : a.kind === 'CollaboratorRun'
+                        ? a.collaboratorName + ' (' + a.establishmentName + ')'
+                        : a.establishmentName
+                  }}
+                  :
                   {{ formatMoney(a.amount) }}, demandé le
                   {{ a.requestedAt | date: 'dd/MM/yyyy HH:mm' }}
                   @if (a.forced) {

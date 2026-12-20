@@ -388,6 +388,8 @@ public sealed class AppointmentPaymentService(
 
         var transactionId = "KR" + Guid.NewGuid().ToString("N")[..20].ToUpperInvariant();
         record.RefundTransactionId = transactionId;
+        // Saved before sending: a crash after the transfer still leaves a trace of it to check with the operator (H4).
+        await db.SaveChangesAsync(ct);
         try
         {
             var name = await db.Users.AsNoTracking().Where(u => u.Id == record.ClientUserId).Select(u => u.FirstName + " " + u.LastName).FirstAsync(ct);
@@ -400,6 +402,11 @@ public sealed class AppointmentPaymentService(
         {
             logger.LogWarning(ex, "Refund of appointment payment {Payment} could not be sent", record.Id);
             await FailRefundAsync(record, ex.Message, retryable: true, ct);
+        }
+        catch (PayoutOutcomeUnknownException ex)
+        {
+            // It may have left: it stays RefundPending, never retried on its own.
+            logger.LogError(ex, "Refund of appointment payment {Payment}: no answer from the operator, check it by hand", record.Id);
         }
     }
 

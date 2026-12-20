@@ -129,8 +129,13 @@ public sealed class ScheduledPayoutTests(ApiFixture api)
             using var superAdmin = await TestAccounts.SuperAdminAsync(api);
             (await superAdmin.Client.PutAsJsonAsync("/api/v1/admin/settings/payouts", new
             {
-                runHour = 9, minimumAmount = 0, retentionHours = 168, operationsEmail = "", enabled = true,
-                reason = "Test du seuil automatique", approvalThreshold = 5000,
+                runHour = 9,
+                minimumAmount = 0,
+                retentionHours = 168,
+                operationsEmail = "",
+                enabled = true,
+                reason = "Test du seuil automatique",
+                approvalThreshold = 5000,
             })).StatusCode.Should().Be(HttpStatusCode.OK);
 
             var booked = await BookAsync(client, salon, TestSalons.NextOpenDay(api));

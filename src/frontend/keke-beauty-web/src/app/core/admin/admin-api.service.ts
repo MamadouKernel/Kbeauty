@@ -39,6 +39,8 @@ export interface PayoutSettings {
   enabled: boolean;
   /** A payout or a global run of at least this amount (XOF) needs another admin's approval. */
   approvalThreshold: number;
+  /** A collaborator's amount of at least this value (XOF) is held by the daily run until another admin approves it. */
+  collaboratorApprovalThreshold: number;
 }
 export interface PayoutSettingsUpdate extends PayoutSettings {
   reason: string;
@@ -92,8 +94,10 @@ export interface PayoutApproval {
   readonly id: string;
   readonly establishmentId: string | null;
   readonly establishmentName: string;
+  /** Set for a `CollaboratorRun`: the collaborator whose amount is held. */
+  readonly collaboratorName: string | null;
   readonly amount: number;
-  /** `Manual` (one establishment) or `GlobalRun`. */
+  /** `Manual` (one establishment), `GlobalRun` or `CollaboratorRun`. */
   readonly kind: string;
   readonly status: string;
   readonly requestedAt: string;

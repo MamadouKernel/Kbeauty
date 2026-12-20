@@ -90,7 +90,7 @@ public static class AuthErrors
     public static readonly Error InvalidPhone = new("auth.invalid_phone", "Numéro de téléphone invalide.");
     public static readonly Error PhoneTaken = new("auth.phone_taken", "Ce numéro ne peut pas être associé à votre compte.");
     public static readonly Error SignUpByEmailRequired = new("auth.signup_by_email_required", "Créez d'abord votre compte avec votre adresse e-mail, puis vous pourrez vous connecter avec Google.");
-    public static readonly Error ProviderDisabled =new("auth.provider_disabled", "Ce mode de connexion n'est pas disponible.");
+    public static readonly Error ProviderDisabled = new("auth.provider_disabled", "Ce mode de connexion n'est pas disponible.");
 
     public static Error WeakPassword(string reasons) => new("auth.weak_password", reasons);
 }

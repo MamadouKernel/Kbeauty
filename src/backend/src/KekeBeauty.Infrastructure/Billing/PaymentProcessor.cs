@@ -185,6 +185,10 @@ public sealed class PaymentProcessor(
             ? $"amount_mismatch: expected {payment.Amount} {payment.CurrencyCode}, provider reported {verification.Amount} {verification.Currency}. {verification.Raw}"
             : verification.Raw);
 
+        // The claim and its effects (invoice paid, subscription active, tip credited) are saved together: a crash in between leaves the payment
+        // Pending, and the next poll or the reconciliation settles it again. A booking payment may refund through the provider, which a rollback
+        // could not undo, so it is not wrapped.
+        await using var transaction = payment.AppointmentPaymentId is null ? await db.Database.BeginTransactionAsync(ct) : null;
         var claimed = await db.Payments
             .Where(p => p.Id == payment.Id && p.Status == PaymentStatus.Pending)
             .ExecuteUpdateAsync(set => set.SetProperty(p => p.Status, status).SetProperty(p => p.Method, method).SetProperty(p => p.RawPayload, raw), ct);
@@ -204,6 +208,7 @@ public sealed class PaymentProcessor(
         if (payment.TipPaymentId is not null)
         {
             await tipPayments.OnSettledAsync(payment, status == PaymentStatus.Succeeded, ct);
+            await transaction!.CommitAsync(ct);
             return;
         }
 
@@ -218,6 +223,13 @@ public sealed class PaymentProcessor(
         var owner = await db.Establishments.AsNoTracking().Where(e => e.Id == subscription.EstablishmentId)
             .Select(e => new { e.Name, e.OwnerUserId }).FirstAsync(ct);
 
+        if (status == PaymentStatus.Succeeded)
+        {
+            await ActivateAsync(payment, invoice, subscription, ct);
+        }
+
+        await transaction!.CommitAsync(ct);
+
         var variables = new Dictionary<string, string>
         {
             ["etablissement"] = owner.Name,
@@ -226,25 +238,6 @@ public sealed class PaymentProcessor(
         };
         if (status == PaymentStatus.Succeeded)
         {
-            if (invoice.Status is InvoiceStatus.Open or InvoiceStatus.Overdue)
-            {
-                var now = time.GetUtcNow();
-                invoice.Status = InvoiceStatus.Paid;
-                invoice.PaidAt = now;
-                BillingRules.Activate(subscription, invoice, now);
-                if (subscription.ReplacesSubscriptionId is { } replaced)
-                {
-                    await SubscriptionChanges.CancelReplacedAsync(db, replaced, ct);
-                }
-
-                await db.SaveChangesAsync(ct);
-                await entitlements.SyncAsync(subscription.EstablishmentId, ct);
-            }
-            else
-            {
-                logger.LogWarning("Payment {Payment} succeeded for invoice {Invoice} that was not payable ({Status})", payment.Id, invoice.Number, invoice.Status);
-            }
-
             await NotifyAsync(owner.OwnerUserId, "billing.payment_succeeded", "Paiement reçu",
                 $"Votre paiement de {payment.Amount:N0} {payment.CurrencyCode} pour « {owner.Name} » (facture {invoice.Number}) a bien été reçu. Merci !", variables, ct);
         }
@@ -253,6 +246,27 @@ public sealed class PaymentProcessor(
             await NotifyAsync(owner.OwnerUserId, "billing.payment_failed", "Paiement non abouti",
                 $"Le paiement de la facture {invoice.Number} pour « {owner.Name} » n'a pas abouti. Vous pouvez réessayer depuis votre espace abonnement.", variables, ct);
         }
+    }
+
+    private async Task ActivateAsync(Payment payment, Invoice invoice, Subscription subscription, CancellationToken ct)
+    {
+        if (invoice.Status is not (InvoiceStatus.Open or InvoiceStatus.Overdue))
+        {
+            logger.LogWarning("Payment {Payment} succeeded for invoice {Invoice} that was not payable ({Status})", payment.Id, invoice.Number, invoice.Status);
+            return;
+        }
+
+        var now = time.GetUtcNow();
+        invoice.Status = InvoiceStatus.Paid;
+        invoice.PaidAt = now;
+        BillingRules.Activate(subscription, invoice, now);
+        if (subscription.ReplacesSubscriptionId is { } replaced)
+        {
+            await SubscriptionChanges.CancelReplacedAsync(db, replaced, ct);
+        }
+
+        await db.SaveChangesAsync(ct);
+        await entitlements.SyncAsync(subscription.EstablishmentId, ct);
     }
 
     public static PaymentMethod MapMethod(string provider, string? code) =>

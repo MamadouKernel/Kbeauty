@@ -9,13 +9,13 @@ using Microsoft.Extensions.Options;
 namespace KekeBeauty.Infrastructure.Admin;
 
 /// <summary>The automatic payout parameters, as the SuperAdmin sees and sets them.</summary>
-public sealed record PayoutSettingsDto(int RunHour, decimal MinimumAmount, int RetentionHours, string OperationsEmail, bool Enabled, decimal ApprovalThreshold);
+public sealed record PayoutSettingsDto(int RunHour, decimal MinimumAmount, int RetentionHours, string OperationsEmail, bool Enabled, decimal ApprovalThreshold, decimal CollaboratorApprovalThreshold);
 
 /// <summary>
 /// A change of the payout parameters. The reason is mandatory and kept in the audit trail. An absent <see cref="ApprovalThreshold"/> keeps the stored one
 /// (a body that omits it must not silently set 0, which would make every payout need approval).
 /// </summary>
-public sealed record PayoutSettingsUpdate(int RunHour, decimal MinimumAmount, int RetentionHours, string? OperationsEmail, bool Enabled, string? Reason, decimal? ApprovalThreshold = null);
+public sealed record PayoutSettingsUpdate(int RunHour, decimal MinimumAmount, int RetentionHours, string? OperationsEmail, bool Enabled, string? Reason, decimal? ApprovalThreshold = null, decimal? CollaboratorApprovalThreshold = null);
 
 /// <summary>
 /// Pure rules of the payout parameters: bounds, and how the stored rows fall back to <see cref="PayoutOptions"/> when a key is not set.
@@ -50,9 +50,14 @@ public static class PayoutSettingRules
             return AdminErrors.Invalid($"Le délai après la fin du rendez-vous doit être compris entre {MinRetentionHours} et {MaxRetentionHours} heures.");
         }
 
-        if (input.ApprovalThreshold is { } threshold && threshold is < MinApprovalThreshold or > MaxApprovalThreshold)
+        if (!IsThresholdInRange(input.ApprovalThreshold))
         {
             return AdminErrors.Invalid($"Le seuil d'approbation doit être compris entre {MinApprovalThreshold:N0} et {MaxApprovalThreshold:N0} XOF.");
+        }
+
+        if (!IsThresholdInRange(input.CollaboratorApprovalThreshold))
+        {
+            return AdminErrors.Invalid($"Le seuil d'approbation des collaboratrices doit être compris entre {MinApprovalThreshold:N0} et {MaxApprovalThreshold:N0} XOF.");
         }
 
         if (!IsEmptyOrValidEmail(input.OperationsEmail))
@@ -72,6 +77,7 @@ public static class PayoutSettingRules
         [PayoutSettingsService.OperationsEmailKey] = settings.OperationsEmail,
         [PayoutSettingsService.EnabledKey] = settings.Enabled.ToString(),
         [PayoutSettingsService.ApprovalThresholdKey] = settings.ApprovalThreshold.ToString(CultureInfo.InvariantCulture),
+        [PayoutSettingsService.CollaboratorApprovalThresholdKey] = settings.CollaboratorApprovalThreshold.ToString(CultureInfo.InvariantCulture),
     };
 
     /// <summary>
@@ -83,7 +89,11 @@ public static class PayoutSettingRules
         AppSettingsService.Number(rows, PayoutSettingsService.RetentionHoursKey, defaults.RetentionHours, MinRetentionHours, MaxRetentionHours),
         Email(rows, PayoutSettingsService.OperationsEmailKey, defaults.OperationsEmail),
         rows.TryGetValue(PayoutSettingsService.EnabledKey, out var enabled) ? enabled == bool.TrueString : defaults.Enabled,
-        Decimal(rows, PayoutSettingsService.ApprovalThresholdKey, defaults.ApprovalThreshold, MinApprovalThreshold, MaxApprovalThreshold));
+        Decimal(rows, PayoutSettingsService.ApprovalThresholdKey, defaults.ApprovalThreshold, MinApprovalThreshold, MaxApprovalThreshold),
+        Decimal(rows, PayoutSettingsService.CollaboratorApprovalThresholdKey, defaults.CollaboratorApprovalThreshold, MinApprovalThreshold, MaxApprovalThreshold));
+
+    /// <summary>An absent threshold is not checked: the stored one is kept.</summary>
+    private static bool IsThresholdInRange(decimal? value) => value is null or >= MinApprovalThreshold and <= MaxApprovalThreshold;
 
     private static decimal Decimal(IReadOnlyDictionary<string, string> rows, string key, decimal fallback, decimal min, decimal max) =>
         rows.TryGetValue(key, out var stored)
@@ -113,8 +123,9 @@ public sealed class PayoutSettingsService(KekeBeautyDbContext db, IOptions<Payou
     public const string OperationsEmailKey = "payouts.operations_email";
     public const string EnabledKey = "payouts.enabled";
     public const string ApprovalThresholdKey = "payouts.approval_threshold";
+    public const string CollaboratorApprovalThresholdKey = "payouts.collaborator_approval_threshold";
 
-    private static readonly string[] AllKeys = [RunHourKey, MinimumAmountKey, RetentionHoursKey, OperationsEmailKey, EnabledKey, ApprovalThresholdKey];
+    private static readonly string[] AllKeys = [RunHourKey, MinimumAmountKey, RetentionHoursKey, OperationsEmailKey, EnabledKey, ApprovalThresholdKey, CollaboratorApprovalThresholdKey];
 
     public async Task<PayoutSettingsDto> GetAsync(CancellationToken ct)
     {
@@ -131,7 +142,7 @@ public sealed class PayoutSettingsService(KekeBeautyDbContext db, IOptions<Payou
         }
 
         var before = await GetAsync(ct);
-        var after = new PayoutSettingsDto(input.RunHour, input.MinimumAmount, input.RetentionHours, input.OperationsEmail?.Trim() ?? string.Empty, input.Enabled, input.ApprovalThreshold ?? before.ApprovalThreshold);
+        var after = new PayoutSettingsDto(input.RunHour, input.MinimumAmount, input.RetentionHours, input.OperationsEmail?.Trim() ?? string.Empty, input.Enabled, input.ApprovalThreshold ?? before.ApprovalThreshold, input.CollaboratorApprovalThreshold ?? before.CollaboratorApprovalThreshold);
 
         // Every save pins all five values in the table, so the configuration is only a fallback from then on.
         await AppSettingsService.StageAsync(db, PayoutSettingRules.ToValues(after), admin, time.GetUtcNow(), ct);

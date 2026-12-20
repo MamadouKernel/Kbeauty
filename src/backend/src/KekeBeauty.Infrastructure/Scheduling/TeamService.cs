@@ -203,8 +203,9 @@ public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time, TeamI
         }
 
         var finished = time.GetUtcNow();
-        // Only a treatment still in progress (Confirmed) can be finished: a cancelled, absent or completed one cannot (PS-E1).
-        if (appointment.Status != AppointmentStatus.Confirmed || appointment.StartedAt is not { } startedAt || appointment.FinishedAt is not null || finished - startedAt < MinDuration)
+        // Only a started treatment can be finished: a cancelled or absent one cannot (PS-E1). The maintenance marks it Completed at its end time,
+        // so a treatment that runs over is still finished from Completed.
+        if (!IsHeld(appointment.Status) || appointment.StartedAt is not { } startedAt || appointment.FinishedAt is not null || finished - startedAt < MinDuration)
         {
             return Result.Failure<TeamAppointmentDto>(SchedulingErrors.InvalidTransition);
         }
@@ -271,8 +272,11 @@ public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time, TeamI
     // ───────── Helpers ─────────
 
     public static bool CanStart(Appointment a, DateTimeOffset now) =>
-        a.Status == AppointmentStatus.Confirmed && !a.AwaitingPayment && a.StartedAt == null
+        IsHeld(a.Status) && !a.AwaitingPayment && a.StartedAt == null
         && a.StartsAt - now <= EarlyStart && now - a.EndsAt <= LateStart;
+
+    /// <summary>The visit took place (or is taking place): Confirmed, or Completed by the maintenance at its end time.</summary>
+    private static bool IsHeld(AppointmentStatus status) => status is AppointmentStatus.Confirmed or AppointmentStatus.Completed;
 
     private static DateOnly LocalDay(DateTimeOffset instant, string timezone) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, AppointmentWorkflow.ZoneOf(timezone)).DateTime);

@@ -50,6 +50,9 @@ public sealed record MyOwedDto(Guid EstablishmentId, string EstablishmentName, d
 
 public sealed record MyPayoutsView(CollaboratorAccountView Account, IReadOnlyList<MyOwedDto> Owed, IReadOnlyList<CollaboratorPayoutDto> History);
 
+/// <summary>A collaborator's pair (establishment, collaborator) and the amount the daily run would transfer for it now (0 when nothing is due).</summary>
+public sealed record CollaboratorDue(Guid EstablishmentId, Guid UserId, decimal Amount);
+
 public static class CollaboratorPayoutErrors
 {
     public static readonly Error NothingDue = new("collaborator_payout.nothing_due", "Rien à verser à cette collaboratrice pour le moment.");
@@ -196,41 +199,88 @@ public sealed class CollaboratorPayoutService(
 
     /// <summary>
     /// The daily run: pays every collaborator with a payment account what she is owed in each establishment she worked for, when it is past the
-    /// retention window, not in back-off and at least the minimum. Idempotent, like the establishment run: claimed services and tips are never paid twice.
+    /// retention window, not in back-off and at least the minimum. An amount at or above <c>payouts.collaborator_approval_threshold</c> is not paid here:
+    /// it waits for a second admin (AD-E3, see <see cref="PayoutApprovalService"/>). Idempotent, like the establishment run: claimed services and tips are never paid twice.
     /// </summary>
     public async Task<PayoutRunReport> RunDueAsync(CancellationToken ct)
     {
         var settings = await payoutSettings.GetAsync(ct);
         var policy = PayoutRules.Automatic(settings.MinimumAmount, settings.RetentionHours, time.GetUtcNow());
-        var userIds = await db.CollaboratorPayoutAccounts.AsNoTracking().Select(a => a.UserId).ToListAsync(ct);
 
         int payouts = 0, skipped = 0;
         decimal total = 0;
-        foreach (var userId in userIds)
+        foreach (var due in await ProjectedDueAsync(policy, ct))
         {
-            foreach (var establishmentId in await EstablishmentsOfAsync(userId, ct))
+            var attempts = await AttemptsAsync(due.EstablishmentId, due.UserId, ct);
+            if (!PayoutRules.IsDue(attempts, time.GetUtcNow()) || PayoutApprovalRules.RequiresApproval(due.Amount, settings.CollaboratorApprovalThreshold))
             {
-                var attempts = await AttemptsAsync(establishmentId, userId, ct);
-                if (!PayoutRules.IsDue(attempts, time.GetUtcNow()))
-                {
-                    skipped++;
-                    continue;
-                }
+                skipped++;
+                continue;
+            }
 
-                var result = await PayCoreAsync(null, establishmentId, userId, policy, ct);
-                if (result.IsSuccess)
-                {
-                    payouts++;
-                    total += result.Value.Amount;
-                }
-                else
-                {
-                    skipped++;
-                }
+            var result = await PayCoreAsync(null, due.EstablishmentId, due.UserId, policy, ct);
+            if (result.IsSuccess)
+            {
+                payouts++;
+                total += result.Value.Amount;
+            }
+            else
+            {
+                skipped++;
             }
         }
 
         return new PayoutRunReport(payouts, total, skipped);
+    }
+
+    /// <summary>
+    /// Every (establishment, collaborator) pair with a payment account, with the amount the daily run would transfer for it now. Writes nothing:
+    /// the daily run and the approval pass both read it.
+    /// </summary>
+    public async Task<IReadOnlyList<CollaboratorDue>> ProjectedDueAsync(AutomaticPolicy policy, CancellationToken ct)
+    {
+        var userIds = await db.CollaboratorPayoutAccounts.AsNoTracking().Select(a => a.UserId).ToListAsync(ct);
+        var due = new List<CollaboratorDue>();
+        foreach (var userId in userIds)
+        {
+            foreach (var establishmentId in await EstablishmentsOfAsync(userId, ct))
+            {
+                due.Add(new CollaboratorDue(establishmentId, userId, await ProjectedAsync(establishmentId, userId, policy, ct)));
+            }
+        }
+
+        return due;
+    }
+
+    /// <summary>
+    /// Pays a collaborator amount that a second admin approved (<c>PayoutApprovalKind.CollaboratorRun</c>), with the daily run's rules
+    /// (retention window, minimum, open disputes). Claimed once, like every payout.
+    /// </summary>
+    public async Task<Result<CollaboratorPayoutDto>> PayApprovedAsync(AdminContext approver, Guid establishmentId, Guid userId, CancellationToken ct)
+    {
+        var settings = await payoutSettings.GetAsync(ct);
+        if (!settings.Enabled)
+        {
+            return Result.Failure<CollaboratorPayoutDto>(PayoutErrors.Disabled);
+        }
+
+        var policy = PayoutRules.Automatic(settings.MinimumAmount, settings.RetentionHours, time.GetUtcNow());
+        return await PayCoreAsync(approver.ActorId, establishmentId, userId, policy, ct);
+    }
+
+    /// <summary>What <see cref="PayApprovedAsync"/> would transfer for one pair now, under the daily-run rules. Writes nothing; the approval gate reads it.</summary>
+    public async Task<decimal> ProjectedAmountAsync(Guid establishmentId, Guid userId, CancellationToken ct)
+    {
+        var settings = await payoutSettings.GetAsync(ct);
+        return await ProjectedAsync(establishmentId, userId, PayoutRules.Automatic(settings.MinimumAmount, settings.RetentionHours, time.GetUtcNow()), ct);
+    }
+
+    /// <summary>What <see cref="PayCoreAsync"/> would transfer for one pair now: the services the balance can cover, plus the tips.</summary>
+    private async Task<decimal> ProjectedAsync(Guid establishmentId, Guid userId, AutomaticPolicy policy, CancellationToken ct)
+    {
+        var owed = await OwedAsync(establishmentId, userId, ct, policy.EndedBefore);
+        var available = (await establishmentPayouts.BalanceAsync(establishmentId, ct, policy.EndedBefore)).Payable;
+        return Fit(owed.Commissions, available).Sum(r => r.Amount) + owed.TipTotal;
     }
 
     /// <summary>Pays one collaborator what she is owed in one establishment. <paramref name="policy"/> is set by the daily run and by the manual payment.</summary>
@@ -326,10 +376,10 @@ public sealed class CollaboratorPayoutService(
             await ReleaseAsync(payout, ex.Message, ct);
             return Result.Failure<CollaboratorPayoutDto>(PayoutErrors.GatewayRefused);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or TimeoutException)
+        catch (PayoutOutcomeUnknownException ex)
         {
-            // Unknown outcome: the transfer may have left. It stays pending and the follow-up job asks the operator.
-            logger.LogWarning(ex, "Payout {Payout} to collaborator {User}: no answer from the operator", payoutId, userId);
+            // Unknown outcome: the transfer may have left. It stays pending (never released, so never sent twice) until the operator is checked.
+            logger.LogError(ex, "Payout {Payout} to collaborator {User}: no answer from the operator, check it by hand", payoutId, userId);
         }
 
         await CheckAsync(payout, ct);

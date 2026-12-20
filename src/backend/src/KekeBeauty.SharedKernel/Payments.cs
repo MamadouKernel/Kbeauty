@@ -27,6 +27,12 @@ public sealed record PaymentVerification(GatewayStatus Status, decimal Amount, s
 /// <summary>Raised when the provider cannot be reached or refuses to create a transaction.</summary>
 public sealed class PaymentGatewayException(string message, Exception? inner = null) : Exception(message, inner);
 
+/// <summary>
+/// A transfer was sent but no readable answer came back (timeout, cut connection, garbled reply): it may have left. Never a refusal, so the
+/// caller must not release the money and send again; the transfer stays pending until someone checks it with the operator.
+/// </summary>
+public sealed class PayoutOutcomeUnknownException(string message, Exception? inner = null) : Exception(message, inner);
+
 /// <summary>Payment aggregator port (PRD §10.2): WiniPayer or CinetPay in production, a simulated gateway in development.</summary>
 public interface IPaymentGateway
 {

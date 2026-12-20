@@ -14,11 +14,13 @@ public sealed class PayoutSettingsTests
         OperationsEmail = "config@example.com",
         Enabled = true,
         ApprovalThreshold = 400000,
+        CollaboratorApprovalThreshold = 300000,
     };
 
     private static PayoutSettingsUpdate Valid(
-        int runHour = 9, decimal minimum = 5000, int retention = 168, string? email = "", bool enabled = true, string? reason = "Ajustement test", decimal? approvalThreshold = null) =>
-        new(runHour, minimum, retention, email, enabled, reason, approvalThreshold);
+        int runHour = 9, decimal minimum = 5000, int retention = 168, string? email = "", bool enabled = true, string? reason = "Ajustement test",
+        decimal? approvalThreshold = null, decimal? collaboratorThreshold = null) =>
+        new(runHour, minimum, retention, email, enabled, reason, approvalThreshold, collaboratorThreshold);
 
     [Theory]
     [InlineData(-1, false)]
@@ -37,6 +39,33 @@ public sealed class PayoutSettingsTests
     public void An_absent_approval_threshold_is_not_validated_so_the_stored_value_is_kept()
     {
         PayoutSettingRules.Validate(Valid(approvalThreshold: null)).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    [InlineData(500000, true)]
+    [InlineData(100000000, true)]
+    [InlineData(100000001, false)]
+    public void Collaborator_approval_threshold_must_be_between_0_and_100000000_XOF(decimal threshold, bool accepted)
+    {
+        var error = PayoutSettingRules.Validate(Valid(collaboratorThreshold: threshold));
+
+        (error is null).Should().Be(accepted);
+    }
+
+    [Fact]
+    public void An_absent_collaborator_threshold_is_not_validated_so_the_stored_value_is_kept()
+    {
+        PayoutSettingRules.Validate(Valid(collaboratorThreshold: null)).Should().BeNull();
+    }
+
+    [Fact]
+    public void An_out_of_range_collaborator_threshold_is_refused_with_its_own_message()
+    {
+        var error = PayoutSettingRules.Validate(Valid(collaboratorThreshold: -1));
+
+        error!.Message.Should().Contain("collaboratrices");
     }
 
     [Theory]
@@ -114,7 +143,7 @@ public sealed class PayoutSettingsTests
     {
         var settings = PayoutSettingRules.Resolve(new Dictionary<string, string>(), Defaults);
 
-        settings.Should().Be(new PayoutSettingsDto(7, 2500, 24, "config@example.com", true, 400000));
+        settings.Should().Be(new PayoutSettingsDto(7, 2500, 24, "config@example.com", true, 400000, 300000));
     }
 
     [Fact]
@@ -128,9 +157,10 @@ public sealed class PayoutSettingsTests
             [PayoutSettingsService.OperationsEmailKey] = "",
             [PayoutSettingsService.EnabledKey] = bool.FalseString,
             [PayoutSettingsService.ApprovalThresholdKey] = "250000",
+            [PayoutSettingsService.CollaboratorApprovalThresholdKey] = "120000",
         };
 
-        PayoutSettingRules.Resolve(rows, Defaults).Should().Be(new PayoutSettingsDto(18, 12000.5m, 200, "", false, 250000));
+        PayoutSettingRules.Resolve(rows, Defaults).Should().Be(new PayoutSettingsDto(18, 12000.5m, 200, "", false, 250000, 120000));
     }
 
     [Theory]
@@ -144,10 +174,42 @@ public sealed class PayoutSettingsTests
         PayoutSettingRules.Resolve(rows, Defaults).ApprovalThreshold.Should().Be(400000);
     }
 
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("100000001")]
+    [InlineData("beaucoup")]
+    public void An_invalid_stored_collaborator_threshold_falls_back_to_the_configuration(string stored)
+    {
+        var rows = new Dictionary<string, string> { [PayoutSettingsService.CollaboratorApprovalThresholdKey] = stored };
+
+        PayoutSettingRules.Resolve(rows, Defaults).CollaboratorApprovalThreshold.Should().Be(300000);
+    }
+
     [Fact]
     public void A_missing_approval_threshold_falls_back_to_the_default_500000_of_the_configuration()
     {
         PayoutSettingRules.Resolve(new Dictionary<string, string>(), new PayoutOptions()).ApprovalThreshold.Should().Be(500000);
+    }
+
+    [Fact]
+    public void A_missing_collaborator_threshold_falls_back_to_the_default_500000_of_the_configuration()
+    {
+        PayoutSettingRules.Resolve(new Dictionary<string, string>(), new PayoutOptions()).CollaboratorApprovalThreshold.Should().Be(500000);
+    }
+
+    [Fact]
+    public void The_two_thresholds_are_independent_when_only_one_is_stored()
+    {
+        var onlyEstablishments = new Dictionary<string, string> { [PayoutSettingsService.ApprovalThresholdKey] = "900000" };
+        var onlyCollaborators = new Dictionary<string, string> { [PayoutSettingsService.CollaboratorApprovalThresholdKey] = "1000" };
+
+        var establishments = PayoutSettingRules.Resolve(onlyEstablishments, Defaults);
+        var collaborators = PayoutSettingRules.Resolve(onlyCollaborators, Defaults);
+
+        establishments.ApprovalThreshold.Should().Be(900000);
+        establishments.CollaboratorApprovalThreshold.Should().Be(300000, "a stored establishment threshold does not move the collaborator one");
+        collaborators.ApprovalThreshold.Should().Be(400000);
+        collaborators.CollaboratorApprovalThreshold.Should().Be(1000);
     }
 
     [Fact]
@@ -161,13 +223,13 @@ public sealed class PayoutSettingsTests
             [PayoutSettingsService.OperationsEmailKey] = "pas-un-mail",
         };
 
-        PayoutSettingRules.Resolve(rows, Defaults).Should().Be(new PayoutSettingsDto(7, 2500, 24, "config@example.com", true, 400000));
+        PayoutSettingRules.Resolve(rows, Defaults).Should().Be(new PayoutSettingsDto(7, 2500, 24, "config@example.com", true, 400000, 300000));
     }
 
     [Fact]
     public void Values_are_stored_as_invariant_text()
     {
-        var values = PayoutSettingRules.ToValues(new PayoutSettingsDto(9, 5000, 48, "ops@example.com", true, 300000));
+        var values = PayoutSettingRules.ToValues(new PayoutSettingsDto(9, 5000, 48, "ops@example.com", true, 300000, 200000));
 
         values[PayoutSettingsService.RunHourKey].Should().Be("9");
         values[PayoutSettingsService.MinimumAmountKey].Should().Be("5000");
@@ -175,5 +237,6 @@ public sealed class PayoutSettingsTests
         values[PayoutSettingsService.OperationsEmailKey].Should().Be("ops@example.com");
         values[PayoutSettingsService.EnabledKey].Should().Be("True");
         values[PayoutSettingsService.ApprovalThresholdKey].Should().Be("300000");
+        values[PayoutSettingsService.CollaboratorApprovalThresholdKey].Should().Be("200000");
     }
 }

@@ -41,7 +41,11 @@ public sealed class TelemetryTests(ApiFixture api) : IDisposable
         using var anon = api.CreateClient();
         using var partner = await TestAccounts.PartnerAsync(api);
 
+        // An unknown address is told to create an account (a product choice); a wrong password stays a plain 401.
         (await anon.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest($"nobody{Guid.NewGuid():N}@example.com", "Wrong-Password-1"))).StatusCode
+            .Should().Be(HttpStatusCode.BadRequest);
+        Count("keke.auth.failed_logins", ("reason", "unknown_account")).Should().BeGreaterThanOrEqualTo(1);
+        (await anon.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(partner.Email, "Wrong-Password-1"))).StatusCode
             .Should().Be(HttpStatusCode.Unauthorized);
         Count("keke.auth.failed_logins", ("reason", "bad_credentials")).Should().BeGreaterThanOrEqualTo(1);
 
