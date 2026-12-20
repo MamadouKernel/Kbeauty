@@ -321,7 +321,7 @@ public sealed class TeamPortalTests(ApiFixture api)
     {
         await using var scope = api.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<KekeBeautyDbContext>();
-        var started = DateTimeOffset.UtcNow.AddMinutes(-30);
+        var started = api.Clock.GetUtcNow().AddMinutes(-30);
         await db.Appointments.Where(a => a.Id == appointmentId).ExecuteUpdateAsync(set => set
             .SetProperty(a => a.Status, status)
             .SetProperty(a => a.StartedAt, started)

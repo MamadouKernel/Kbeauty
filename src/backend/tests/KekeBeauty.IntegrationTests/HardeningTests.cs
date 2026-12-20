@@ -79,6 +79,8 @@ public sealed class HardeningTests(ApiFixture api)
             await WithDbAsync(async db =>
             {
                 db.ClientTechnicalNotes.Add(new ClientTechnicalNote { EstablishmentId = salon.Id, ClientUserId = client.UserId, Notes = "Vernis rouge", UpdatedByUserId = salon.Owner.UserId, UpdatedAt = DateTimeOffset.UtcNow });
+                db.Favorites.Add(new KekeBeauty.Modules.Catalog.Domain.Favorite { UserId = client.UserId, EstablishmentId = salon.Id, CreatedAt = DateTimeOffset.UtcNow });
+                db.GroupBookingRequests.Add(GroupRequest(salon.Id, client.UserId));
                 await db.SaveChangesAsync();
             });
 
@@ -92,6 +94,10 @@ public sealed class HardeningTests(ApiFixture api)
             export.Appointments.Should().ContainSingle().Which.Should().Match<ExportedAppointment>(a => a.Phone != null && a.Phone.EndsWith("5566", StringComparison.Ordinal) && a.Note == "Allergie au latex");
             export.TreatmentNotes.Should().ContainSingle().Which.Notes.Should().Be("Vernis rouge");
             export.Notifications.Should().NotBeEmpty();
+            export.Favorites.Should().ContainSingle().Which.Establishment.Should().NotBeEmpty();
+            export.GroupRequests.Should().ContainSingle().Which.Should().Match<ExportedGroupRequest>(g => g.Phone == GroupPhone && g.Message == "Mariage de ma sœur");
+            export.Reviews.Should().BeEmpty();
+            export.Disputes.Should().BeEmpty();
 
             (await salon.Owner.Client.GetFromJsonAsync<PersonalDataExport>("/api/v1/me/export"))!.Establishments.Should().ContainSingle(e => e.Id == salon.Id);
             await WithDbAsync(async db => (await db.AuditLogs.AnyAsync(a => a.Action == "privacy.export" && a.ActorUserId == client.UserId)).Should().BeTrue());
@@ -104,6 +110,20 @@ public sealed class HardeningTests(ApiFixture api)
             await TestCleanup.DeleteEstablishmentsAsync(api, salon.Owner.UserId);
         }
     }
+
+    private const string GroupPhone = "+2250700001122";
+
+    private static GroupBookingRequest GroupRequest(Guid establishmentId, Guid clientUserId) => new()
+    {
+        EstablishmentId = establishmentId,
+        ClientUserId = clientUserId,
+        EventType = GroupEventType.Wedding,
+        DesiredStartsAt = DateTimeOffset.UtcNow.AddDays(30),
+        GroupSize = 6,
+        Services = "Coiffure",
+        Message = "Mariage de ma sœur",
+        Phone = GroupPhone,
+    };
 
     // ───────── Right to erasure ─────────
 
@@ -130,6 +150,14 @@ public sealed class HardeningTests(ApiFixture api)
 
             await WithDbAsync(db => db.Appointments.Where(a => a.ClientUserId == client.UserId)
                 .ExecuteUpdateAsync(set => set.SetProperty(a => a.Status, AppointmentStatus.Completed)));
+            var appointmentId = (await booked.Content.ReadFromJsonAsync<AppointmentDto>())!.Id;
+            await WithDbAsync(async db =>
+            {
+                db.GroupBookingRequests.Add(GroupRequest(salon.Id, client.UserId));
+                db.Disputes.Add(new Dispute { AppointmentId = appointmentId, EstablishmentId = salon.Id, ClientUserId = client.UserId, Reason = DisputeReason.SalonClosed, Description = "Le salon était fermé à mon arrivée" });
+                db.TeamInvitations.Add(TeamInvitation.Create(salon.Id, await db.Resources.Where(r => r.EstablishmentId == salon.Id).Select(r => r.Id).FirstAsync(), client.Email.ToUpperInvariant(), "erasure-test", DateTimeOffset.UtcNow, TimeSpan.FromDays(7)));
+                await db.SaveChangesAsync();
+            });
             (await client.Client.PostAsJsonAsync("/api/v1/me/delete", new { password = TestAccounts.Password })).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
             await WithDbAsync(async db =>
@@ -146,6 +174,11 @@ public sealed class HardeningTests(ApiFixture api)
                 appointment.ClientNote.Should().BeNull();
                 (await db.Notifications.AnyAsync(n => n.UserId == client.UserId)).Should().BeFalse();
                 (await db.RefreshTokens.AnyAsync(t => t.UserId == client.UserId)).Should().BeFalse();
+                var group = await db.GroupBookingRequests.AsNoTracking().SingleAsync(g => g.ClientUserId == client.UserId);
+                group.Phone.Should().BeEmpty();
+                group.Message.Should().BeNull();
+                (await db.Disputes.AsNoTracking().SingleAsync(d => d.ClientUserId == client.UserId)).Description.Should().NotContain("fermé");
+                (await db.TeamInvitations.AnyAsync(i => i.Email.ToLower() == client.Email.ToLower())).Should().BeFalse();
             });
 
             using var anonymous = api.CreateClient();
