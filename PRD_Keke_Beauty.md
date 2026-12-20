@@ -613,7 +613,7 @@ Le cahier des charges initial laissait ces points ouverts. Les choix ci-dessous 
 | H4 | Reprogrammation | Le partenaire propose, le client accepte ou refuse. |
 | H5 | Gratuit / Premium | Fiche gratuite ; réservation, vidéos, mise en avant et statistiques en Premium (flags configurables). |
 | H6 | Impayés pendant l'engagement | Grâce de 7 jours, puis fonctionnalités premium désactivées, fiche maintenue en Gratuit. |
-| H7 | Paiement côté client | Aucun en V1 (pas d'acompte). |
+| H7 | Paiement côté client | Aucun en V1 (pas d'acompte). Le flux de paiement en ligne est présent dans le code mais désactivé par défaut ; seul le SuperAdmin peut l'activer, et seulement après validation du dossier juridique (commission et remboursements). |
 | H8 | Multi-établissements | Un gérant peut posséder plusieurs établissements, avec un abonnement par établissement. |
 | H9 | Multi-pays | Prévu dans le modèle (pays, devise, indicatif) ; Côte d'Ivoire et XOF seuls activés au lancement. |
 | H10 | Vidéos | MP4 de 60 s et 50 Mo maximum, sans transcodage en V1. |
