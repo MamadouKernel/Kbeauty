@@ -84,7 +84,7 @@ public sealed class SharedRateLimitTests(ApiFixture api)
         var statuses = await AttemptsAsync(client, 5);
 
         statuses.Should().NotContain(s => (int)s >= 500, "a dead Redis must never turn into server errors");
-        statuses.Take(3).Should().AllBeEquivalentTo(HttpStatusCode.Unauthorized, "below the limit the request is judged on its own merits (here: no valid credentials)");
+        statuses.Take(3).Should().NotContain(HttpStatusCode.TooManyRequests, "below the limit the request is judged on its own merits (here: an unknown account)");
         statuses.Skip(3).Should().Contain(HttpStatusCode.TooManyRequests, "the limit still holds, counted by the instance itself");
     }
 

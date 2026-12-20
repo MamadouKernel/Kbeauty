@@ -5,7 +5,7 @@
  * API published in a temporary folder (port 8190) and the production build of the website (port 4390). Your own database is never used.
  * Needs PostgreSQL with PostGIS installed, the .NET SDK and Node.js.
  *
- * `npm run integration` uses the same temporary PostgreSQL for the integration tests of the API (those that need Redis are left to GitHub).
+ * `npm run integration` uses the same temporary PostgreSQL for the integration tests of the API (those that start a real Redis are left to GitHub).
  *
  * What nginx does in production is done here by a small server that reads the same security headers file. The cached map tile relay is
  * the one thing it does not have: E2E_LOCAL skips that test.
@@ -124,7 +124,7 @@ try {
 
   if (process.argv[2] === 'integration') {
     const tests = path.join(ROOT, 'src/backend/tests/KekeBeauty.IntegrationTests');
-    const filter = ['FullyQualifiedName!~RedisBackplaneTests&FullyQualifiedName!~SharedRateLimitTests', ...process.argv.slice(3)].join('&');
+    const filter = ['FullyQualifiedName!~RedisBackplaneTests&FullyQualifiedName!~Two_servers_sharing_redis&FullyQualifiedName!~The_counter_expires_by_itself', ...process.argv.slice(3)].join('&');
     const result = spawnSync('dotnet', ['test', tests, '-c', 'Release', '--nologo', '--filter', filter], {
       stdio: 'inherit',
       env: { ...process.env, KEKE_TEST_DATABASE: `Host=localhost;Port=${PG_PORT};Database=kekebeauty;Username=keke` },
