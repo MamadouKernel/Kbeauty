@@ -28,6 +28,7 @@ public sealed class PaymentProcessor(
     NotificationService notifications,
     AppointmentPaymentService appointmentPayments,
     TipPaymentService tipPayments,
+    PayoutAlerts alerts,
     TimeProvider time,
     ILogger<PaymentProcessor> logger)
 {
@@ -252,7 +253,10 @@ public sealed class PaymentProcessor(
     {
         if (invoice.Status is not (InvoiceStatus.Open or InvoiceStatus.Overdue))
         {
-            logger.LogWarning("Payment {Payment} succeeded for invoice {Invoice} that was not payable ({Status})", payment.Id, invoice.Number, invoice.Status);
+            // Two pages paid for one invoice, or a payment after the invoice was voided: the money is in, it must go back by hand (M1).
+            await alerts.RaiseAsync("Paiement en trop à rembourser",
+                $"Le paiement {payment.ProviderTransactionId} de {payment.Amount:N0} {payment.CurrencyCode} ({payment.Provider}) a été reçu pour la facture {invoice.Number}, "
+                + $"qui n'était plus à payer ({invoice.Status}). Remboursez-le depuis l'espace du prestataire de paiement.", ct);
             return;
         }
 

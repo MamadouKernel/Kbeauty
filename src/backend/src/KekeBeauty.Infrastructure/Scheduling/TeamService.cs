@@ -22,6 +22,9 @@ public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time, TeamI
     /// <summary>A treatment cannot be finished the instant it started: this blocks fabricated commissions.</summary>
     public static readonly TimeSpan MinDuration = TimeSpan.FromMinutes(1);
 
+    /// <summary>A collaborator reads a client's treatment note only if she served her within this time, or will.</summary>
+    public static readonly TimeSpan NoteAccessWindow = TimeSpan.FromDays(365);
+
     private static readonly Error MemberNotFound = new("team.not_found", "Collaboratrice introuvable.");
     private static readonly Error ClientNotFound = new("client.not_found", "Cliente introuvable dans cet établissement.");
 
@@ -307,16 +310,22 @@ public sealed class TeamService(KekeBeautyDbContext db, TimeProvider time, TeamI
     /// <summary>The owner or a collaborator of the establishment may read a client's notes, only if the client has booked there.</summary>
     private async Task<Result> CanReadClientAsync(Guid userId, Guid establishmentId, Guid clientUserId, CancellationToken ct)
     {
-        var isMember = await db.Resources.AnyAsync(r => r.EstablishmentId == establishmentId && r.UserId == userId && r.IsActive, ct)
-            || await Owns(userId, establishmentId, ct);
-        if (!isMember)
+        var owner = await Owns(userId, establishmentId, ct);
+        var mine = await db.Resources.Where(r => r.EstablishmentId == establishmentId && r.UserId == userId && r.IsActive).Select(r => r.Id).ToListAsync(ct);
+        if (!owner && mine.Count == 0)
         {
             return Result.Failure(PartnerErrors.NotFound);
         }
 
-        return await db.Appointments.AnyAsync(a => a.EstablishmentId == establishmentId && a.ClientUserId == clientUserId, ct)
-            ? Result.Success()
-            : Result.Failure(ClientNotFound);
+        // The owner sees every client of the salon; a collaborator only the clients she serves, recently or soon (M4).
+        var since = time.GetUtcNow() - NoteAccessWindow;
+        var visible = db.Appointments.Where(a => a.EstablishmentId == establishmentId && a.ClientUserId == clientUserId);
+        if (!owner)
+        {
+            visible = visible.Where(a => mine.Contains(a.ResourceId) && a.EndsAt >= since);
+        }
+
+        return await visible.AnyAsync(ct) ? Result.Success() : Result.Failure(ClientNotFound);
     }
 
     private Task DropStaffRoleIfUnusedAsync(Guid userId, CancellationToken ct) => DropStaffRoleIfUnusedAsync(db, userId, ct);

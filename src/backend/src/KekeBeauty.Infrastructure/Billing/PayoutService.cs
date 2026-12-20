@@ -367,7 +367,9 @@ public sealed class PayoutService(
         catch (PayoutOutcomeUnknownException ex)
         {
             // It may have left: never released, so never sent twice. It stays pending until the operator is checked.
-            logger.LogError(ex, "Payout {Payout} to establishment {Establishment}: no answer from the operator, check it by hand", payoutId, establishmentId);
+            logger.LogError(ex, "Payout {Payout} to establishment {Establishment}: no answer from the operator", payoutId, establishmentId);
+            await alerts.RaiseAsync("Reversement sans réponse de l'opérateur",
+                $"Le reversement {transactionId} de {amount:N0} XOF à « {establishment.Name} » est parti sans réponse lisible de WiniPayer. Vérifiez-le dans l'espace WiniPayer avant toute nouvelle tentative.", ct);
             return Result.Success(Map(payout, establishment.Name));
         }
 

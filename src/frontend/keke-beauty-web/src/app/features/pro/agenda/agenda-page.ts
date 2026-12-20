@@ -69,6 +69,9 @@ function startOfDay(date: Date): Date {
  * `/pro/etablissements/:id/agenda` — incoming requests, day/week/month agenda, resources, closures, settings and
  * statistics (PRD AGD-01 to AGD-08). New requests and cancellations arrive live (SignalR) with a visual and sound alert.
  */
+/** Mirrors AgendaService.NoShowAfterEnd on the API. */
+const LATE_NO_SHOW_MS = 24 * 60 * 60 * 1000;
+
 @Component({
   selector: 'app-agenda-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -564,6 +567,16 @@ function startOfDay(date: Date): Date {
               </button>
             }
           }
+          @if (canLateNoShow(a)) {
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              [disabled]="busy()"
+              (click)="noShow(a)"
+            >
+              Client absent
+            </button>
+          }
           @if (a.status === 'RescheduleProposed') {
             <button
               type="button"
@@ -780,6 +793,11 @@ export class AgendaPage {
 
   protected hasStarted(a: PartnerAppointment): boolean {
     return new Date(a.startsAt).getTime() <= Date.now();
+  }
+
+  /** A visit completed at its end time can still be recorded as an absence for a day (the API checks the rest). */
+  protected canLateNoShow(a: PartnerAppointment): boolean {
+    return a.status === 'Completed' && Date.now() - new Date(a.endsAt).getTime() <= LATE_NO_SHOW_MS;
   }
 
   protected confirmRequest(a: PartnerAppointment): Promise<void> {

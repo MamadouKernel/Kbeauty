@@ -337,6 +337,10 @@ public sealed class BillingMaintenance(
         // A checkout left alone for a week is over, whatever the provider says.
         await db.Payments.Where(p => p.Status == PaymentStatus.Pending && p.CreatedAt < now - AbandonAfter)
             .ExecuteUpdateAsync(set => set.SetProperty(p => p.Status, PaymentStatus.Failed).SetProperty(p => p.RawPayload, "abandoned"), ct);
+        // A tip whose page was abandoned ends with it: otherwise the client is sent back to a dead page and can never tip again (M5).
+        await db.TipPayments
+            .Where(t => t.Status == TipPaymentStatus.Awaiting && db.Payments.Any(p => p.Id == t.PaymentId && p.Status == PaymentStatus.Failed))
+            .ExecuteUpdateAsync(set => set.SetProperty(t => t.Status, TipPaymentStatus.Failed), ct);
         return reconciled;
     }
 

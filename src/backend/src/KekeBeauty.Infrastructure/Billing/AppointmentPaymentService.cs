@@ -406,7 +406,9 @@ public sealed class AppointmentPaymentService(
         catch (PayoutOutcomeUnknownException ex)
         {
             // It may have left: it stays RefundPending, never retried on its own.
-            logger.LogError(ex, "Refund of appointment payment {Payment}: no answer from the operator, check it by hand", record.Id);
+            logger.LogError(ex, "Refund of appointment payment {Payment}: no answer from the operator", record.Id);
+            await alerts.RaiseAsync("Remboursement sans réponse de l'opérateur",
+                $"Le remboursement {transactionId} de {record.RefundAmount ?? record.Amount:N0} XOF est parti sans réponse lisible de WiniPayer. Vérifiez-le dans l'espace WiniPayer.", ct);
         }
     }
 

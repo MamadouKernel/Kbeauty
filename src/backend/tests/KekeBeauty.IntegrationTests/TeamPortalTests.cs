@@ -317,6 +317,42 @@ public sealed class TeamPortalTests(ApiFixture api)
         }
     }
 
+    [Fact]
+    public async Task A_collaborator_reads_the_treatment_note_only_of_a_client_she_served_recently()
+    {
+        using var admin = await TestAccounts.AdminAsync(api);
+        var salon = await TestSalons.PublishAsync(api, admin, autoConfirm: true);
+        using var staff = await TestAccounts.ClientAsync(api);
+        using var client = await TestAccounts.ClientAsync(api);
+
+        try
+        {
+            var team = $"/api/v1/pro/establishments/{salon.Id}/team";
+            var resource = (await salon.Owner.Client.GetFromJsonAsync<List<TeamMemberDto>>(team))!.Single();
+            await TestTeam.LinkAsync(api, salon, resource.ResourceId, staff, 30);
+            var booked = await client.Client.PostAsJsonAsync("/api/v1/appointments",
+                new BookingRequest(salon.Id, [salon.ServiceHour], null, TestSalons.NextOpenDay(api), "07 00 00 12 34", null));
+            var appointment = (await booked.Content.ReadFromJsonAsync<AppointmentDto>())!;
+            var note = $"/api/v1/team/establishments/{salon.Id}/clients/{client.UserId}/note";
+
+            (await staff.Client.GetAsync(note)).StatusCode.Should().Be(HttpStatusCode.OK, "she serves this client soon");
+
+            // The only visit is more than a year old: the collaborator no longer sees the note.
+            var old = api.Clock.GetUtcNow() - TeamService.NoteAccessWindow - TimeSpan.FromDays(1);
+            await using (var scope = api.Services.CreateAsyncScope())
+            {
+                await scope.ServiceProvider.GetRequiredService<KekeBeautyDbContext>().Appointments.Where(a => a.Id == appointment.Id)
+                    .ExecuteUpdateAsync(set => set.SetProperty(a => a.StartsAt, old.AddHours(-1)).SetProperty(a => a.EndsAt, old));
+            }
+
+            (await staff.Client.GetAsync(note)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+        finally
+        {
+            await TestCleanup.DeleteEstablishmentsAsync(api, salon.Owner.UserId);
+        }
+    }
+
     private async Task SetAsync(Guid appointmentId, Modules.Scheduling.Domain.AppointmentStatus status)
     {
         await using var scope = api.Services.CreateAsyncScope();

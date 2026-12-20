@@ -379,7 +379,9 @@ public sealed class CollaboratorPayoutService(
         catch (PayoutOutcomeUnknownException ex)
         {
             // Unknown outcome: the transfer may have left. It stays pending (never released, so never sent twice) until the operator is checked.
-            logger.LogError(ex, "Payout {Payout} to collaborator {User}: no answer from the operator, check it by hand", payoutId, userId);
+            logger.LogError(ex, "Payout {Payout} to collaborator {User}: no answer from the operator", payoutId, userId);
+            await alerts.RaiseAsync("Versement collaboratrice sans réponse de l'opérateur",
+                $"Le versement {transactionId} de {payout.Amount:N0} XOF à une collaboratrice de « {establishment.Name} » est parti sans réponse lisible de WiniPayer. Vérifiez-le dans l'espace WiniPayer.", ct);
         }
 
         await CheckAsync(payout, ct);

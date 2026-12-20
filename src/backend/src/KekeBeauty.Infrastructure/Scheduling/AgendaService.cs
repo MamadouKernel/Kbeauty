@@ -129,6 +129,9 @@ public sealed class AgendaService(
     /// <summary>How long after the start of an appointment the client may still arrive before she can be marked absent.</summary>
     public static readonly TimeSpan NoShowGrace = TimeSpan.FromMinutes(15);
 
+    /// <summary>How long after its end a visit completed by the maintenance can still be recorded as an absence.</summary>
+    public static readonly TimeSpan NoShowAfterEnd = TimeSpan.FromHours(24);
+
     public async Task<Result<PartnerAppointmentDto>> NoShowAsync(Guid userId, Guid appointmentId, CancellationToken ct)
     {
         var appointment = await OwnedAppointmentAsync(userId, appointmentId, ct);
@@ -149,7 +152,33 @@ public sealed class AgendaService(
             return Result.Failure<PartnerAppointmentDto>(SchedulingErrors.Invalid($"Attendez {NoShowGrace.TotalMinutes:0} minutes après l'heure du rendez-vous avant de déclarer la cliente absente."));
         }
 
-        return await ActAsync(userId, appointmentId, AppointmentStatus.NoShow, comment: null, ct, _ => { });
+        var refusal = appointment is { Status: AppointmentStatus.Completed } ? await LateNoShowRefusalAsync(appointment, ct) : null;
+        if (refusal is not null)
+        {
+            return Result.Failure<PartnerAppointmentDto>(refusal);
+        }
+
+        var result = await ActAsync(userId, appointmentId, AppointmentStatus.NoShow, comment: null, ct, _ => { });
+        if (result.IsSuccess)
+        {
+            // Points are earned as soon as a visit completes: an absence takes them back.
+            await db.LoyaltyTransactions.Where(t => t.AppointmentId == appointmentId && t.Kind == LoyaltyTransactionKind.Earn).ExecuteDeleteAsync(ct);
+        }
+
+        return result;
+    }
+
+    /// <summary>A completed visit becomes an absence only shortly after its end, and only if nothing shows the client came.</summary>
+    private async Task<Error?> LateNoShowRefusalAsync(Appointment appointment, CancellationToken ct)
+    {
+        if (time.GetUtcNow() - appointment.EndsAt > NoShowAfterEnd)
+        {
+            return SchedulingErrors.Invalid($"Une absence se déclare au plus tard {NoShowAfterEnd.TotalHours:0} heures après la fin du rendez-vous.");
+        }
+
+        var came = appointment.TipAmount > 0 || appointment.CollaboratorPayoutId is not null
+            || await db.Reviews.AnyAsync(r => r.AppointmentId == appointment.Id, ct);
+        return came ? SchedulingErrors.Invalid("La cliente a laissé un avis ou un pourboire, ou la prestation a déjà été versée : elle ne peut plus être déclarée absente.") : null;
     }
 
     public async Task<Result<PartnerAppointmentDto>> ProposeRescheduleAsync(Guid userId, Guid appointmentId, RescheduleProposal proposal, CancellationToken ct)

@@ -40,6 +40,7 @@ public sealed class DisputeService(
     KekeBeautyDbContext db,
     AppointmentPaymentService payments,
     NotificationService notifications,
+    PayoutAlerts alerts,
     TimeProvider time)
 {
     public const int MinTextLength = 10;
@@ -230,6 +231,15 @@ public sealed class DisputeService(
             await payments.RefundAsync(paid, appointment, ct);
         }
 
+        // A payout forced before the end of the claim window already sent this money to the salon: it must be recovered by hand (M3).
+        var paidOut = paid is { PayoutId: not null } ? paid.RefundAmount ?? paid.Amount : 0;
+        if (paidOut > 0)
+        {
+            var name = await db.Establishments.AsNoTracking().Where(e => e.Id == dispute.EstablishmentId).Select(e => e.Name).FirstAsync(ct);
+            await alerts.RaiseAsync("Montant à récupérer auprès d'un salon",
+                $"Le litige {dispute.Id} a été remboursé à la cliente ({paidOut:N0} XOF), mais ce montant avait déjà été reversé à « {name} ». Récupérez-le auprès du salon.", ct);
+        }
+
         var outcome = resolution == DisputeResolution.RefundedClient
             ? (paid is null ? "Vous serez remboursé(e) directement par l'établissement, aucun paiement en ligne n'ayant été fait." : "Votre paiement en ligne vous est remboursé.")
             : "Le litige est rejeté.";
@@ -238,7 +248,9 @@ public sealed class DisputeService(
         if (owner is not null)
         {
             await notifications.NotifyAsync(owner.Value, "dispute.resolved", "Un litige a été clos",
-                resolution == DisputeResolution.RefundedClient ? "Le litige a été tranché en faveur de la cliente." : "Le litige a été rejeté : votre versement est de nouveau possible.", null, ct);
+                resolution != DisputeResolution.RefundedClient ? "Le litige a été rejeté : votre versement est de nouveau possible."
+                : paidOut > 0 ? $"Le litige a été tranché en faveur de la cliente. Les {paidOut:N0} XOF remboursés vous avaient déjà été reversés : l'équipe Keke Beauty vous contactera pour les récupérer."
+                : "Le litige a été tranché en faveur de la cliente.", null, ct);
         }
 
         return Result.Success((await ProjectAsync([dispute], ct))[0]);

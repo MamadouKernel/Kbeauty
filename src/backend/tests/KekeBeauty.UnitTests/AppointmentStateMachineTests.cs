@@ -23,6 +23,7 @@ public sealed class AppointmentStateMachineTests
     [InlineData(AppointmentStatus.Pending, AppointmentStatus.CancelledByClient, ActorKind.Client)]
     [InlineData(AppointmentStatus.Confirmed, AppointmentStatus.Completed, ActorKind.System)]
     [InlineData(AppointmentStatus.Confirmed, AppointmentStatus.NoShow, ActorKind.Partner)]
+    [InlineData(AppointmentStatus.Completed, AppointmentStatus.NoShow, ActorKind.Partner)] // a late absence, within limits checked by the agenda
     [InlineData(AppointmentStatus.Confirmed, AppointmentStatus.RescheduleProposed, ActorKind.Partner)]
     [InlineData(AppointmentStatus.Confirmed, AppointmentStatus.CancelledByClient, ActorKind.Client)]
     [InlineData(AppointmentStatus.Confirmed, AppointmentStatus.CancelledByEstablishment, ActorKind.Partner)]
@@ -41,18 +42,21 @@ public sealed class AppointmentStateMachineTests
     [InlineData(AppointmentStatus.Confirmed, AppointmentStatus.Rejected, ActorKind.Partner)]
     [InlineData(AppointmentStatus.RescheduleProposed, AppointmentStatus.Confirmed, ActorKind.Partner)] // only the client accepts
     [InlineData(AppointmentStatus.RescheduleProposed, AppointmentStatus.NoShow, ActorKind.Partner)]
+    [InlineData(AppointmentStatus.Completed, AppointmentStatus.NoShow, ActorKind.System)]
+    [InlineData(AppointmentStatus.Completed, AppointmentStatus.NoShow, ActorKind.Client)]
     public void Forbidden_transitions(AppointmentStatus from, AppointmentStatus to, ActorKind actor) =>
         AppointmentStateMachine.CanTransition(from, to, actor).Should().BeFalse();
 
     [Fact]
-    public void Terminal_statuses_never_change_again()
+    public void Terminal_statuses_never_change_again_except_a_late_absence()
     {
         var statuses = Enum.GetValues<AppointmentStatus>();
         var actors = Enum.GetValues<ActorKind>();
 
         foreach (var from in Terminal)
         {
-            statuses.SelectMany(to => actors.Select(actor => AppointmentStateMachine.CanTransition(from, to, actor)))
+            statuses.SelectMany(to => actors.Where(actor => (from, to, actor) != (AppointmentStatus.Completed, AppointmentStatus.NoShow, ActorKind.Partner))
+                    .Select(actor => AppointmentStateMachine.CanTransition(from, to, actor)))
                 .Should().OnlyContain(allowed => !allowed, $"{from} is final");
         }
     }

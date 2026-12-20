@@ -280,6 +280,34 @@ public sealed class MoneyAndPhotosTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task An_abandoned_tip_page_ends_with_its_payment_and_a_new_tip_can_be_started()
+    {
+        var s = await ArrangeAsync(withStaff: true);
+        try
+        {
+            var booked = await OverAsync(s);
+            var tipUrl = $"/api/v1/appointments/{booked.Id}/tip";
+            var first = (await (await s.Client.Client.PostAsJsonAsync(tipUrl, new TipInput(500))).Content.ReadFromJsonAsync<TipResultDto>())!;
+
+            // The page is left alone for more than a week: the maintenance closes the payment, and the tip with it.
+            var old = api.Clock.GetUtcNow() - BillingMaintenance.AbandonAfter - TimeSpan.FromHours(1);
+            await WithDbAsync(db => db.Payments.Where(p => db.TipPayments.Any(t => t.AppointmentId == booked.Id && t.PaymentId == p.Id))
+                .ExecuteUpdateAsync(set => set.SetProperty(p => p.CreatedAt, old)));
+            await api.Services.GetRequiredService<BillingMaintenance>().RunOnceAsync(CancellationToken.None);
+
+            (await WithDbAsync(db => db.TipPayments.Where(t => t.AppointmentId == booked.Id).Select(t => t.Status).SingleAsync()))
+                .Should().Be(Modules.Billing.Domain.TipPaymentStatus.Failed);
+            var again = await s.Client.Client.PostAsJsonAsync(tipUrl, new TipInput(500));
+            again.StatusCode.Should().Be(HttpStatusCode.OK, await again.Content.ReadAsStringAsync());
+            (await again.Content.ReadFromJsonAsync<TipResultDto>())!.PaymentUrl.Should().NotBe(first.PaymentUrl, "not the dead page of the abandoned tip");
+        }
+        finally
+        {
+            await CleanupAsync(s);
+        }
+    }
+
+    [Fact]
     public async Task Without_online_payments_a_tip_is_only_recorded()
     {
         var s = await ArrangeAsync(withStaff: true, onlinePayments: false);

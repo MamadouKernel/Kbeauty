@@ -148,6 +148,36 @@ public sealed class BillingTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task An_invoice_paid_twice_activates_once_and_alerts_operations_to_refund_the_second_payment()
+    {
+        const string Ops = "ops-double-payment@example.com";
+        var salon = await FreeSalonAsync();
+        await WithDbAsync(async db =>
+        {
+            db.AppSettings.Add(new Modules.Administration.Domain.AppSetting { Key = Infrastructure.Admin.PayoutSettingsService.OperationsEmailKey, Value = Ops, UpdatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        });
+        try
+        {
+            // Two payment pages opened for the same invoice, both paid.
+            var first = await TestSalons.SubscribePremiumAsync(salon.Owner, salon.Id, pay: false);
+            var second = (await (await salon.Owner.Client.PostAsync($"/api/v1/pro/invoices/{first.InvoiceId}/pay", null)).Content.ReadFromJsonAsync<CheckoutDto>())!;
+            foreach (var tx in new[] { first.TransactionId, second.TransactionId })
+            {
+                (await salon.Owner.Client.PostAsJsonAsync($"/api/v1/dev/payments/{tx}/simulate", new { status = "accepted" })).EnsureSuccessStatusCode();
+            }
+
+            (await OverviewAsync(salon)).Subscription!.Status.Should().Be("Active");
+            (await api.Emails.WaitForAsync(Ops, "Paiement en trop")).TextBody.Should().Contain(second.TransactionId);
+        }
+        finally
+        {
+            await WithDbAsync(db => db.AppSettings.Where(a => a.Key == Infrastructure.Admin.PayoutSettingsService.OperationsEmailKey).ExecuteDeleteAsync());
+            await TestCleanup.DeleteEstablishmentsAsync(api, salon.Owner.UserId);
+        }
+    }
+
+    [Fact]
     public async Task Webhook_rejects_unsigned_calls_and_unknown_providers()
     {
         using var anonymous = api.CreateClient();

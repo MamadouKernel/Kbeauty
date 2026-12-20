@@ -20,6 +20,8 @@ public static class AppointmentStateMachine
         [(AppointmentStatus.Pending, AppointmentStatus.RescheduleProposed)] = [ActorKind.Partner],
         [(AppointmentStatus.Confirmed, AppointmentStatus.Completed)] = [ActorKind.System],
         [(AppointmentStatus.Confirmed, AppointmentStatus.NoShow)] = [ActorKind.Partner],
+        // The maintenance completes every confirmed visit at its end time; the salon may still record the absence for a while (M2).
+        [(AppointmentStatus.Completed, AppointmentStatus.NoShow)] = [ActorKind.Partner],
         [(AppointmentStatus.Confirmed, AppointmentStatus.RescheduleProposed)] = [ActorKind.Partner],
         [(AppointmentStatus.Confirmed, AppointmentStatus.CancelledByClient)] = [ActorKind.Client],
         [(AppointmentStatus.Confirmed, AppointmentStatus.CancelledByEstablishment)] = [ActorKind.Partner],

@@ -5,6 +5,7 @@ using KekeBeauty.Infrastructure.Admin;
 using KekeBeauty.Infrastructure.Billing;
 using KekeBeauty.Infrastructure.Persistence;
 using KekeBeauty.Infrastructure.Scheduling;
+using KekeBeauty.Modules.Scheduling.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -157,6 +158,48 @@ public sealed class DisputeTests(ApiFixture api)
         }
     }
 
+    [Fact]
+    public async Task An_absence_is_still_recorded_shortly_after_the_maintenance_completed_the_visit_and_takes_its_points_back()
+    {
+        using var admin = await TestAccounts.AdminAsync(api);
+        var salon = await TestSalons.PublishAsync(api, admin, autoConfirm: true);
+        using var client = await TestAccounts.ClientAsync(api);
+        try
+        {
+            var booked = await BookAsync(client, salon, TestSalons.NextOpenDay(api));
+            var url = $"/api/v1/pro/appointments/{booked.Id}/no-show";
+
+            // Ended an hour ago: the maintenance completes it, then the salon records that she never came.
+            await SetStartAsync(booked.Id, TimeSpan.FromHours(2));
+            await api.Services.GetRequiredService<AppointmentMaintenance>().RunOnceAsync(CancellationToken.None);
+            await using (var scope = api.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<KekeBeautyDbContext>();
+                (await db.Appointments.AsNoTracking().SingleAsync(a => a.Id == booked.Id)).Status.Should().Be(AppointmentStatus.Completed);
+                db.LoyaltyTransactions.Add(new LoyaltyTransaction { EstablishmentId = salon.Id, ClientUserId = client.UserId, Kind = LoyaltyTransactionKind.Earn, Points = 10, AppointmentId = booked.Id, CreatedAt = api.Clock.GetUtcNow() });
+                await db.SaveChangesAsync();
+            }
+
+            (await salon.Owner.Client.PostAsJsonAsync(url, new { })).StatusCode.Should().Be(HttpStatusCode.OK);
+            await using (var scope = api.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<KekeBeautyDbContext>();
+                (await db.Appointments.AsNoTracking().SingleAsync(a => a.Id == booked.Id)).Status.Should().Be(AppointmentStatus.NoShow);
+                (await db.LoyaltyTransactions.AnyAsync(t => t.AppointmentId == booked.Id && t.Kind == LoyaltyTransactionKind.Earn)).Should().BeFalse();
+            }
+
+            // Two days later it is too late.
+            var other = await BookAsync(client, salon, TestSalons.NextOpenDay(api, daysAhead: 9));
+            await SetStartAsync(other.Id, TimeSpan.FromHours(49));
+            await api.Services.GetRequiredService<AppointmentMaintenance>().RunOnceAsync(CancellationToken.None);
+            (await salon.Owner.Client.PostAsJsonAsync($"/api/v1/pro/appointments/{other.Id}/no-show", new { })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+        finally
+        {
+            await TestCleanup.DeleteEstablishmentsAsync(api, salon.Owner.UserId);
+        }
+    }
+
     /// <summary>The appointment started <paramref name="startedAgo"/> ago and lasts an hour.</summary>
     private async Task SetStartAsync(Guid appointmentId, TimeSpan startedAgo)
     {
@@ -226,6 +269,50 @@ public sealed class DisputeTests(ApiFixture api)
             mine.Payment!.Status.Should().Be("Refunded");
             (await BalanceAsync(salon)).Payable.Should().Be(0, "the money went back to the client");
             (await client.Client.GetFromJsonAsync<List<DisputeDto>>("/api/v1/me/disputes"))!.Single().RefundStatus.Should().Be("Refunded");
+        }
+        finally
+        {
+            admin.Dispose();
+            client.Dispose();
+            await TestCleanup.DeleteEstablishmentsAsync(api, salon.Owner.UserId);
+            await ResetSettingsAsync();
+        }
+    }
+
+    [Fact]
+    public async Task An_upheld_claim_on_money_already_paid_out_alerts_operations_to_recover_it()
+    {
+        const string Ops = "ops-recover@example.com";
+        var (admin, salon, client) = await ArrangeOnlinePaymentAsync();
+        try
+        {
+            var booked = await PaidAndOverAsync(client, salon);
+            var dispute = await (await OpenAsync(client, booked.Id)).Content.ReadFromJsonAsync<DisputeDto>();
+
+            // A payout forced before the claim window ended had already sent the money to the salon.
+            await using (var scope = api.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<KekeBeautyDbContext>();
+                var payout = new Modules.Billing.Domain.Payout
+                {
+                    EstablishmentId = salon.Id,
+                    Amount = 10000,
+                    Operator = "wave-cote-divoire",
+                    Account = "0700000001",
+                    AccountName = "Awa Koné",
+                    Provider = "fake",
+                    TransactionId = "KP" + Guid.NewGuid().ToString("N")[..20],
+                    Status = Modules.Billing.Domain.PayoutStatus.Succeeded,
+                };
+                db.Payouts.Add(payout);
+                db.AppSettings.Add(new Modules.Administration.Domain.AppSetting { Key = PayoutSettingsService.OperationsEmailKey, Value = Ops, UpdatedAt = DateTimeOffset.UtcNow });
+                await db.SaveChangesAsync();
+                await db.AppointmentPayments.Where(p => p.AppointmentId == booked.Id).ExecuteUpdateAsync(set => set.SetProperty(p => p.PayoutId, payout.Id));
+            }
+
+            var resolved = await admin.Client.PostAsJsonAsync($"/api/v1/admin/disputes/{dispute!.Id}/resolve", new DisputeResolveInput("RefundedClient", "Salon fermé : remboursement intégral."));
+            resolved.StatusCode.Should().Be(HttpStatusCode.OK, await resolved.Content.ReadAsStringAsync());
+            (await api.Emails.WaitForAsync(Ops, "Montant à récupérer")).TextBody.Should().Contain(dispute.Id.ToString());
         }
         finally
         {
