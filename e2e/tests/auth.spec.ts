@@ -15,7 +15,8 @@ test.describe('Accounts', () => {
     await page.getByLabel(/J’accepte les/).check();
     await page.getByRole('button', { name: 'Créer mon compte' }).click();
 
-    await expect(page).toHaveURL(/\/compte$/);
+    await expect(page).toHaveURL(/\/mon-espace$/);
+    await page.goto('/compte');
     await expect(page.getByRole('heading', { name: 'Bonjour Awa' })).toBeVisible();
     // She has no second factor: the page must not claim otherwise.
     await expect(page.getByText('Double authentification activée')).toHaveCount(0);
@@ -61,17 +62,18 @@ test.describe('Accounts', () => {
     await fresh.close();
   });
 
-  test('a wrong password is refused without saying which part was wrong', async ({ page, request }) => {
+  test('a wrong password is refused, and an unknown address is told to create an account', async ({ page, request }) => {
     const account = await createAccount(request, 'Client');
     await page.goto('/connexion');
     await page.getByLabel('Adresse e-mail').fill(account.email);
     await page.getByLabel('Mot de passe', { exact: true }).fill('Mauvais-Mot-De-Passe-1');
     await page.getByRole('button', { name: 'Se connecter' }).click();
-    const known = await page.getByRole('alert').innerText();
+    await expect(page.getByRole('alert')).toHaveText('E-mail ou mot de passe incorrect.');
 
+    // A product choice: an unknown address is told so, to send the person to registration.
     await page.getByLabel('Adresse e-mail').fill(uniqueEmail('inconnu'));
     await page.getByRole('button', { name: 'Se connecter' }).click();
-    await expect(page.getByRole('alert')).toHaveText(known);
+    await expect(page.getByRole('alert')).toContainText("Aucun compte n'est associé à cette adresse e-mail");
   });
 
   test('a lost connection does not sign anybody out, and two tabs may refresh together', async ({

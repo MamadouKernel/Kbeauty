@@ -173,6 +173,7 @@ test.describe("Beyond V1 (lot 7)", () => {
       page.getByText(new RegExp(`Carte ${code} : solde 25`)),
     ).toBeVisible();
     await page.getByLabel("Montant à débiter").first().fill("10000");
+    page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "Débiter" }).first().click();
     await expect(page.getByText(/débités : solde 15/)).toBeVisible();
 

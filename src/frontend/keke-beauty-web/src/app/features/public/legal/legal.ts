@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -91,6 +91,9 @@ const OTHERS: Record<LegalSlug, readonly { slug: LegalSlug; label: string }[]> =
         <p class="updated">
           Version {{ d.version }} · mise à jour le {{ d.updatedAt | date: 'dd/MM/yyyy' }}
         </p>
+      } @else if (notPublished()) {
+        <h1>Document indisponible</h1>
+        <p role="status">Ce texte n'est pas encore publié. Revenez bientôt.</p>
       } @else if (document.error()) {
         <h1>Texte indisponible</h1>
         <p class="form-error" role="alert">Impossible de charger ce texte pour le moment.</p>
@@ -126,4 +129,9 @@ export class Legal {
     this.document.hasValue() ? parseLegalText(this.document.value().body) : [],
   );
   protected readonly others = computed(() => OTHERS[this.doc()]);
+  /** The API answers 404 while the administrators have not published the text yet: that is not a loading error. */
+  protected readonly notPublished = computed(() => {
+    const error = this.document.error();
+    return error instanceof HttpErrorResponse && error.status === 404;
+  });
 }

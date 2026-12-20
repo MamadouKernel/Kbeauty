@@ -144,7 +144,8 @@ test.describe('A05 malformed input is a client error, not a server error', () =>
   test('a NUL byte in a search term or an e-mail returns 400, never 500', async ({ playwright, baseURL }) => {
     const anon = await playwright.request.newContext({ baseURL });
     expect((await anon.get('/api/v1/establishments?q=a%00b')).status(), 'search with NUL').toBe(400);
-    expect((await anon.post('/api/v1/auth/forgot-password', { data: { email: 'a\u0000@example.com' } })).status(), 'forgot-password with NUL').toBe(400);
+    // "Forgot password" answers 202 to any address so it reveals nothing; a NUL byte must simply not crash it.
+    expect((await anon.post('/api/v1/auth/forgot-password', { data: { email: 'a\u0000@example.com' } })).status(), 'forgot-password with NUL').toBe(202);
     await anon.dispose();
   });
 });

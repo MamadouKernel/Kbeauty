@@ -180,7 +180,7 @@ const ACTIVE = new Set(['Pending', 'Confirmed', 'RescheduleProposed']);
       padding: 0.5rem 0.25rem;
       border-radius: var(--radius-md);
       background: var(--kb-primary-50);
-      color: var(--kb-plum-700);
+      color: var(--kb-primary-700);
     }
     .date-tile__day {
       font-family: var(--font-accent);
@@ -219,7 +219,7 @@ const ACTIVE = new Set(['Pending', 'Confirmed', 'RescheduleProposed']);
     }
     .card--next .btn-light {
       background: #fff;
-      color: var(--kb-plum-700);
+      color: var(--kb-primary-700);
     }
     .card--next .btn-ghost {
       color: #fff;

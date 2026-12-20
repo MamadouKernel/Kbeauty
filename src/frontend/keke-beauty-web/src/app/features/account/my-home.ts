@@ -85,7 +85,7 @@ const ACTIVE = new Set(['Pending', 'Confirmed', 'RescheduleProposed']);
       justify-self: start;
       margin-top: 0.4rem;
       background: #fff;
-      color: var(--kb-plum-700);
+      color: var(--kb-primary-700);
     }
     .action {
       display: grid;
@@ -139,7 +139,7 @@ const ACTIVE = new Set(['Pending', 'Confirmed', 'RescheduleProposed']);
       font-family: var(--font-accent);
       font-size: clamp(1.5rem, 3vw, 1.9rem);
       font-weight: 600;
-      color: var(--kb-plum-700);
+      color: var(--kb-primary-700);
     }
     .tile span {
       font-size: var(--fs-sm);
@@ -167,7 +167,7 @@ const ACTIVE = new Set(['Pending', 'Confirmed', 'RescheduleProposed']);
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--kb-plum-700);
+      color: var(--kb-primary-700);
     }
     .empty {
       display: grid;

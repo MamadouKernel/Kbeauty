@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { APIRequestContext, expect, test } from '@playwright/test';
 import { Account, Salon, createAccount, createSalon } from '../helpers/api';
 import { sql } from '../helpers/env';
@@ -26,12 +27,23 @@ test.describe('Team portal (lot 3)', () => {
     test.setTimeout(240_000);
     const collaborator = await createAccount(request, 'Client');
 
-    // The owner links her by e-mail and sets her commission.
+    // The owner invites her by e-mail and sets her commission.
     await signIn(page, salon.owner);
     await page.goto(`/pro/etablissements/${salon.id}/equipe`);
     await page.getByLabel('E-mail de la collaboratrice').fill(collaborator.email);
     await page.getByLabel('Commission (%)').fill('30');
     await page.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(page.getByText(`Invitation envoyée à ${collaborator.email}.`)).toBeVisible();
+
+    // No mailbox here: the link's token is replaced by a known one (stored hashed, like the real one), and she accepts it.
+    const token = `e2e${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+    const hash = createHash('sha256').update(token).digest('hex').toUpperCase();
+    sql(`UPDATE scheduling.team_invitations SET token_hash = '${hash}' WHERE lower(email) = lower('${collaborator.email}') AND accepted_at IS NULL AND cancelled_at IS NULL`);
+    const staff = await (await browser.newContext({ baseURL })).newPage();
+    await signIn(staff, collaborator);
+    await staff.goto(`/team/invitation?token=${token}`);
+    await staff.getByRole('button', { name: "Accepter l'invitation" }).click();
+    await page.reload();
     await expect(page.getByText(/Compte lié/)).toBeVisible();
 
     // A client walks in at the counter.
@@ -41,9 +53,7 @@ test.describe('Team portal (lot 3)', () => {
     await page.getByRole('button', { name: 'Enregistrer le rendez-vous' }).click();
     await expect(page.getByRole('heading', { name: "C'est enregistré" })).toBeVisible();
 
-    // The collaborator signs in: she sees only her day and runs the timer.
-    const staff = await (await browser.newContext({ baseURL })).newPage();
-    await signIn(staff, collaborator);
+    // The collaborator sees only her day and runs the timer.
     await staff.goto('/equipe');
     await expect(staff.getByRole('heading', { name: /Mon planning/ })).toBeVisible();
     await expect(staff.getByText(/Fatou Bamba/)).toBeVisible();

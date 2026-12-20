@@ -149,7 +149,11 @@ public sealed class CollaboratorPayoutService(
             return Result.Failure<CollaboratorPayoutsView>(PartnerErrors.NotFound);
         }
 
+        // "Payable now" follows the rules of PayAsync (switched on, retention window, minimum): the button never promises a refused payout.
+        var settings = await payoutSettings.GetAsync(ct);
+        var policy = PayoutRules.Automatic(settings.MinimumAmount, settings.RetentionHours, time.GetUtcNow());
         var available = (await establishmentPayouts.BalanceAsync(establishmentId, ct)).Payable;
+        var availableDue = (await establishmentPayouts.BalanceAsync(establishmentId, ct, policy.EndedBefore)).Payable;
         var userIds = await db.Resources.AsNoTracking().Where(r => r.EstablishmentId == establishmentId && r.UserId != null).Select(r => r.UserId!.Value).ToListAsync(ct);
         var former = await db.Appointments.AsNoTracking()
             .Where(a => a.EstablishmentId == establishmentId && a.CollaboratorPayoutId == null && a.CommissionUserId != null)
@@ -159,7 +163,7 @@ public sealed class CollaboratorPayoutService(
         var users = await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => $"{u.FirstName} {u.LastName}".Trim(), ct);
         var withAccount = (await db.CollaboratorPayoutAccounts.AsNoTracking().Where(a => userIds.Contains(a.UserId)).Select(a => a.UserId).ToListAsync(ct)).ToHashSet();
         var owed = new List<CollaboratorOwedDto>();
-        var remaining = available;
+        var remaining = availableDue;
         foreach (var userId in userIds)
         {
             var items = await OwedAsync(establishmentId, userId, ct);
@@ -169,9 +173,17 @@ public sealed class CollaboratorPayoutService(
                 continue;
             }
 
-            var fits = Fit(items.Commissions, remaining).Sum(c => c.Amount);
+            var due = await OwedAsync(establishmentId, userId, ct, policy.EndedBefore);
+            var fits = Fit(due.Commissions, remaining).Sum(c => c.Amount);
+            var payable = fits + due.TipTotal;
+            if (!settings.Enabled || !PayoutRules.MeetsMinimum(payable, policy.Minimum))
+            {
+                payable = 0;
+                fits = 0;
+            }
+
             remaining -= fits;
-            owed.Add(new CollaboratorOwedDto(userId, users.GetValueOrDefault(userId, "Collaboratrice"), commission, fits, items.TipTotal, fits + items.TipTotal, withAccount.Contains(userId), "XOF"));
+            owed.Add(new CollaboratorOwedDto(userId, users.GetValueOrDefault(userId, "Collaboratrice"), commission, fits, items.TipTotal, payable, withAccount.Contains(userId), "XOF"));
         }
 
         var history = await ProjectAsync(db.CollaboratorPayouts.AsNoTracking().Where(p => p.EstablishmentId == establishmentId).OrderByDescending(p => p.CreatedAt).Take(50), ct);

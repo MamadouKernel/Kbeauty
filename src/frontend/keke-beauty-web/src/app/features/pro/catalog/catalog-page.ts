@@ -92,6 +92,9 @@ const PRICE_TYPES = [
       font-size: var(--fs-sm);
       color: var(--kb-ink-muted);
     }
+    .row__hint {
+      font-style: italic;
+    }
     .tools {
       display: flex;
     }
@@ -278,6 +281,11 @@ const PRICE_TYPES = [
                     @if (service.perks && service.perks.length > 0) {
                       <span class="row__meta">Inclus : {{ service.perks.join(' · ') }}</span>
                     }
+                    @if (!service.description) {
+                      <span class="row__meta row__hint">
+                        Sans description : ajoutez-en une pour aider vos clientes à choisir.
+                      </span>
+                    }
                   </span>
                   @if (service.package) {
                     <span class="tag">Forfait</span>
@@ -455,12 +463,17 @@ const PRICE_TYPES = [
                 }
               }
               <div class="field">
-                <label for="svc-description">Description (facultatif)</label>
+                <label for="svc-description">Description (facultatif, conseillée)</label>
                 <textarea
                   id="svc-description"
                   formControlName="description"
                   maxlength="1000"
+                  aria-describedby="svc-description-hint"
                 ></textarea>
+                <small id="svc-description-hint" class="hint">
+                  Affichée à vos clientes sous le nom : ce qui est fait, la longueur ou le volume,
+                  ce qui est fourni (mèches, produits), l'entretien conseillé.
+                </small>
               </div>
               <div class="field">
                 <label for="svc-perks"

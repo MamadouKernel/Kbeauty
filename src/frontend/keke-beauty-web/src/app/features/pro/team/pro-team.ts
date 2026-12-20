@@ -233,7 +233,8 @@ import {
           <p class="meta">
             Les pourboires payés en ligne sont versés tels quels. Les commissions sont avancées sur
             votre solde Keke Beauty ({{ money(v.availableBalance) }} disponibles) et déduites de
-            votre prochain reversement.
+            votre prochain reversement. Un soin devient payable une fois passé le délai de
+            contestation qui suit le rendez-vous.
           </p>
           <div class="table-scroll" tabindex="0">
             <table>

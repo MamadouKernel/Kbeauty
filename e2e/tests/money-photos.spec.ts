@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { APIRequestContext, expect, test } from '@playwright/test';
 import { Account, Salon, createAccount, createSalon, updateSettings } from '../helpers/api';
 import { sql } from '../helpers/env';
@@ -8,6 +9,8 @@ const PHONE = '07 00 00 12 34';
 
 let request: APIRequestContext;
 let admin: Account;
+/** Online payments and the platform fee are SuperAdmin settings. */
+let superAdmin: Account;
 let salon: Salon;
 
 /** The next open day (Tuesday to Saturday) at 10:00 UTC, a couple of days ahead. */
@@ -24,13 +27,14 @@ function nextOpenDay(daysAhead = 2): string {
 test.beforeAll(async ({ playwright, baseURL }) => {
   request = await playwright.request.newContext({ baseURL });
   admin = await createAccount(request, 'Client', 'Admin');
-  await updateSettings(request, admin, { appointmentPaymentsEnabled: true, platformFeePercent: 0 });
+  superAdmin = await createAccount(request, 'Client', 'SuperAdmin');
+  await updateSettings(request, superAdmin, { appointmentPaymentsEnabled: true, platformFeePercent: 0 });
   salon = await createSalon(request, admin, { autoConfirm: true, payment: { mode: 'Full' } });
 });
 
 test.afterAll(async () => {
   // The platform switch is global: later suites expect booking without online payment.
-  await updateSettings(request, admin, { appointmentPaymentsEnabled: false, platformFeePercent: 0 });
+  await updateSettings(request, superAdmin, { appointmentPaymentsEnabled: false, platformFeePercent: 0 });
   await request.dispose();
 });
 
@@ -114,6 +118,12 @@ test.describe('Tips, payouts to collaborators and review photos', () => {
       data: { email: collaborator.email, commissionPercent: 30 },
     });
     expect(linked.ok(), await linked.text()).toBeTruthy();
+    // She accepts the invitation: no mailbox here, so its token is replaced by a known one (stored hashed, like the real one).
+    const token = `e2e${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+    const hash = createHash('sha256').update(token).digest('hex').toUpperCase();
+    sql(`UPDATE scheduling.team_invitations SET token_hash = '${hash}' WHERE lower(email) = lower('${collaborator.email}') AND accepted_at IS NULL AND cancelled_at IS NULL`);
+    const accepted = await request.post('/api/v1/team/invitations/accept', { headers: collaborator.auth, data: { token } });
+    expect(accepted.ok(), await accepted.text()).toBeTruthy();
 
     // A client books and pays online; the visit took place.
     const client = await createAccount(request, 'Client');
@@ -157,7 +167,15 @@ test.describe('Tips, payouts to collaborators and review photos', () => {
     await staff.getByRole('button', { name: 'Enregistrer mon compte' }).click();
     await expect(staff.getByText(/Vos gains sont versés sur/)).toBeVisible();
 
-    // The owner pays her commission and her tip.
+    // The owner pays her commission and her tip: payouts must be switched on (a SuperAdmin setting, switched off again below).
+    const payouts = (enabled: boolean) =>
+      request.put('/api/v1/admin/settings/payouts', {
+        headers: superAdmin.auth,
+        data: { runHour: 9, minimumAmount: 0, retentionHours: 168, operationsEmail: '', enabled, reason: 'Test du versement collaboratrice' },
+      });
+    expect((await payouts(true)).ok()).toBeTruthy();
+    // The claim window is over: the visit ended more than seven days ago.
+    sql(`UPDATE scheduling.appointments SET starts_at = now() - interval '9 days', ends_at = now() - interval '8 days' WHERE id = '${appointmentId}'`);
     const owner = await (await browser.newContext({ baseURL })).newPage();
     await signIn(owner, salon.owner);
     await owner.goto(`/pro/etablissements/${salon.id}/equipe`);
@@ -166,6 +184,7 @@ test.describe('Tips, payouts to collaborators and review photos', () => {
     owner.once('dialog', (dialog) => void dialog.accept());
     await row.getByRole('button', { name: 'Payer par mobile money' }).click();
     await expect(owner.getByText(/versés à/)).toBeVisible();
+    expect((await payouts(false)).ok()).toBeTruthy();
 
     // She sees the transfer, and nothing left to receive.
     await staff.reload();

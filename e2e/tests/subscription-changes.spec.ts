@@ -67,6 +67,7 @@ test.describe('Free trial and change of plan', () => {
     await expect(current).toContainText(plan.name);
 
     // The trial is not offered a second time for this plan.
+    page.once('dialog', (dialog) => void dialog.accept());
     await page.getByRole('button', { name: "Arrêter l'essai" }).click();
     await expect(page.getByText('Votre abonnement')).toHaveCount(0);
     const again = page.locator('article.plan').filter({ hasText: plan.name });

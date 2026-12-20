@@ -82,7 +82,7 @@ import {
       font-size: clamp(1.6rem, 3.5vw, 2rem);
       font-weight: 600;
       line-height: 1.1;
-      color: var(--kb-plum-700);
+      color: var(--kb-primary-700);
     }
     .stat[data-tone='ok'] dd {
       color: var(--kb-success);
@@ -154,7 +154,7 @@ import {
       font-size: clamp(1.9rem, 4vw, 2.3rem);
       font-weight: 600;
       line-height: 1.1;
-      color: var(--kb-plum-700);
+      color: var(--kb-primary-700);
     }
     .bar {
       height: 0.6rem;
@@ -221,7 +221,7 @@ import {
     }
     .gift .btn-light {
       background: #fff;
-      color: var(--kb-plum-700);
+      color: var(--kb-primary-700);
     }
 
     .meta {

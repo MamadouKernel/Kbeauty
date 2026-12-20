@@ -230,7 +230,8 @@ public sealed class MoneyAndPhotosTests(ApiFixture api)
             var payoutUrl = $"/api/v1/pro/establishments/{s.Salon.Id}/team-payouts";
             var view = (await s.Salon.Owner.Client.GetFromJsonAsync<CollaboratorPayoutsView>(payoutUrl))!;
             var owed = view.Owed.Should().ContainSingle().Subject;
-            owed.Should().Match<CollaboratorOwedDto>(o => o.Commission == 3000 && o.PayableCommission == 3000 && o.Tips == 500 && o.Payable == 3500 && !o.HasAccount);
+            // Owed, but not payable yet: the visit is still within the claim window, so the button must not promise a payout.
+            owed.Should().Match<CollaboratorOwedDto>(o => o.Commission == 3000 && o.PayableCommission == 0 && o.Tips == 500 && o.Payable == 0 && !o.HasAccount);
             (await s.Salon.Owner.Client.PostAsync($"{payoutUrl}/{owed.UserId}", null)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
             // The collaborator gives her account; strangers cannot pay her, and a refused transfer gives everything back.
@@ -250,6 +251,8 @@ public sealed class MoneyAndPhotosTests(ApiFixture api)
                     .StatusCode.Should().Be(HttpStatusCode.OK);
             }
 
+            (await s.Salon.Owner.Client.GetFromJsonAsync<CollaboratorPayoutsView>(payoutUrl))!.Owed.Single()
+                .Should().Match<CollaboratorOwedDto>(o => o.PayableCommission == 3000 && o.Payable == 3500, "past the window, everything is payable");
             Payouts.Refuse = true;
             (await s.Salon.Owner.Client.PostAsync($"{payoutUrl}/{owed.UserId}", null)).StatusCode.Should().Be(HttpStatusCode.BadGateway);
             Payouts.Refuse = false;

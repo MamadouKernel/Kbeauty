@@ -372,6 +372,41 @@ function minutes(time: string): number {
       display: block;
       color: var(--kb-ink-muted);
     }
+    .service .desc {
+      margin: 0.35rem 0 0;
+      max-width: 60ch;
+      color: var(--kb-ink-muted);
+      font-size: var(--fs-sm);
+      white-space: pre-line;
+    }
+    .service .desc.clamped {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+    }
+    .service .more {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--kb-primary-700);
+      font: inherit;
+      font-size: var(--fs-sm);
+      font-weight: 600;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .price-note {
+      margin: 0 0 0.5rem;
+      color: var(--kb-ink-muted);
+      font-size: var(--fs-sm);
+    }
+    .was {
+      margin-right: 0.35rem;
+      color: var(--kb-ink-muted);
+      font-weight: 400;
+    }
     .service .end {
       display: flex;
       flex: none;
@@ -589,6 +624,12 @@ function minutes(time: string): number {
             @case ('prestations') {
               <section class="card" aria-labelledby="services-title">
                 <h2 id="services-title">Prestations et tarifs</h2>
+                @if (hasFromPrices()) {
+                  <p class="price-note">
+                    « À partir de » : le prix final dépend de vos besoins (longueur, volume,
+                    options). L'établissement vous le confirme avant la prestation.
+                  </p>
+                }
                 @for (group of d.serviceGroups; track $index) {
                   @if (group.name) {
                     <h3>{{ group.name }}</h3>
@@ -604,6 +645,29 @@ function minutes(time: string): number {
                           <span class="chip">Promo −{{ service.promoPercent }} %</span>
                         }
                         <small>{{ duration(service.durationMinutes) }}</small>
+                        @if (service.description) {
+                          <p
+                            class="desc"
+                            [class.clamped]="!expanded().has(service.id)"
+                            [id]="'desc-' + service.id"
+                          >
+                            {{ service.description }}
+                          </p>
+                          @if (service.description.length > DESCRIPTION_PREVIEW) {
+                            <button
+                              type="button"
+                              class="more"
+                              [attr.aria-expanded]="expanded().has(service.id)"
+                              [attr.aria-controls]="'desc-' + service.id"
+                              (click)="toggle(service.id)"
+                            >
+                              {{ expanded().has(service.id) ? 'Voir moins' : 'Voir plus' }}
+                            </button>
+                          }
+                        }
+                        @if ((service.promoPercent ?? 0) > 0 && service.promoEndsAt) {
+                          <small>Promotion jusqu'au {{ day(service.promoEndsAt) }}</small>
+                        }
                         @if (service.package; as pack) {
                           <small>
                             Comprend :
@@ -621,13 +685,21 @@ function minutes(time: string): number {
                         }
                       </div>
                       <div class="end">
-                        <span class="price">{{
-                          price(
-                            service.effectivePrice ?? service.price,
-                            service.priceType,
-                            service.currencyCode
-                          )
-                        }}</span>
+                        <span class="price">
+                          @if (service.effectivePrice && service.effectivePrice < service.price) {
+                            <s class="was"
+                              ><span class="visually-hidden">Au lieu de </span
+                              >{{ price(service.price, 'Fixed', service.currencyCode) }}</s
+                            >
+                          }
+                          {{
+                            price(
+                              service.effectivePrice ?? service.price,
+                              service.priceType,
+                              service.currencyCode
+                            )
+                          }}</span
+                        >
                         @if (d.bookingAvailable) {
                           <a
                             class="btn btn-ghost btn-sm"
@@ -794,6 +866,14 @@ export class Establishment {
     };
   }
 
+  protected readonly hasFromPrices = computed(
+    () =>
+      this.details
+        .value()
+        ?.serviceGroups.some((group) =>
+          group.services.some((service) => service.priceType === 'From'),
+        ) ?? false,
+  );
   protected readonly directionsOpen = signal(false);
   protected readonly shared = signal(false);
   protected readonly today = new Date().getDay();
@@ -945,6 +1025,24 @@ export class Establishment {
 
   protected duration(minutes: number): string {
     return formatDuration(minutes);
+  }
+
+  /** Beyond this many characters a description is cut to two lines, with "Voir plus". */
+  protected readonly DESCRIPTION_PREVIEW = 120;
+  protected readonly expanded = signal<ReadonlySet<string>>(new Set());
+
+  protected toggle(id: string): void {
+    this.expanded.update((open) => {
+      const next = new Set(open);
+      if (!next.delete(id)) {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  protected day(iso: string): string {
+    return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
   }
 
   protected price(amount: number, type: string, currency: string): string {
