@@ -1,0 +1,328 @@
+<div class="container page">
+  <a class="link" routerLink="/pro">← Mes établissements</a>
+  <div class="head">
+    <div>
+      <p class="eyebrow">Agenda</p>
+      <h1>{{ detail.hasValue() ? detail.value().name : 'Rendez-vous' }}</h1>
+    </div>
+    <span class="live" [hidden]="!live()">En direct</span>
+  </div>
+
+  @if (alert()) {
+    <p class="alert" role="status" aria-live="assertive">
+      <svg lucideBellRing aria-hidden="true"></svg>
+      {{ alert() }}
+    </p>
+  }
+
+  <div class="tabs" role="tablist" aria-label="Sections de l'agenda">
+    @for (t of tabs; track t.id) {
+      <button
+        type="button"
+        class="tab"
+        role="tab"
+        [id]="'tab-' + t.id"
+        [attr.aria-selected]="tab() === t.id"
+        [attr.aria-controls]="'panel-' + t.id"
+        (click)="tab.set(t.id)"
+      >
+        {{ t.label }}
+        @if (t.id === 'requests' && pending().length > 0) {
+          <span class="badge" [attr.aria-label]="pending().length + ' demande(s) en attente'">{{
+            pending().length
+          }}</span>
+        }
+      </button>
+    }
+  </div>
+
+  @if (error()) {
+    <p class="form-error" role="alert">{{ error() }}</p>
+  }
+
+  <section [id]="'panel-' + tab()" role="tabpanel" [attr.aria-labelledby]="'tab-' + tab()">
+    @switch (tab()) {
+      @case ('requests') {
+        <div class="list">
+          @if (pendingList.error()) {
+            <p class="form-error" role="alert">
+              Impossible de charger les demandes.
+              <button type="button" class="btn btn-ghost btn-sm" (click)="pendingList.reload()">
+                Réessayer
+              </button>
+            </p>
+          } @else if (!pendingList.hasValue()) {
+            <p class="hint" role="status">Chargement…</p>
+          } @else {
+            @for (a of pending(); track a.id) {
+              <ng-container *ngTemplateOutlet="card; context: { $implicit: a }" />
+            } @empty {
+              <p class="hint">
+                Aucune demande en attente. Les nouvelles demandes apparaissent ici en direct.
+              </p>
+            }
+          }
+        </div>
+      }
+      @case ('agenda') {
+        <div class="toolbar">
+          @for (s of spans; track s.id) {
+            <button
+              type="button"
+              class="btn btn-sm"
+              [class.btn-primary]="span() === s.id"
+              [class.btn-ghost]="span() !== s.id"
+              (click)="span.set(s.id)"
+            >
+              {{ s.label }}
+            </button>
+          }
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            aria-label="Période précédente"
+            (click)="shift(-1)"
+          >
+            ←
+          </button>
+          <span class="range" aria-live="polite">{{ rangeLabel() }}</span>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            aria-label="Période suivante"
+            (click)="shift(1)"
+          >
+            →
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="today()">Aujourd'hui</button>
+        </div>
+        <div class="list">
+          @if (periodList.error()) {
+            <p class="form-error" role="alert">
+              Impossible de charger les rendez-vous.
+              <button type="button" class="btn btn-ghost btn-sm" (click)="periodList.reload()">
+                Réessayer
+              </button>
+            </p>
+          } @else if (!periodList.hasValue()) {
+            <p class="hint" role="status">Chargement…</p>
+          } @else {
+            @for (group of grouped(); track group.day) {
+              <h2 class="day-title">{{ group.title }}</h2>
+              @for (a of group.items; track a.id) {
+                <ng-container *ngTemplateOutlet="card; context: { $implicit: a }" />
+              }
+            } @empty {
+              <p class="hint">Aucun rendez-vous sur cette période.</p>
+            }
+          }
+        </div>
+      }
+      @case ('resources') {
+        @if (detail.hasValue()) {
+          <app-resources-panel [establishmentId]="id()" [services]="detail.value().services" />
+        }
+      }
+      @case ('timeoff') {
+        <app-time-off-panel [establishmentId]="id()" />
+      }
+      @case ('settings') {
+        <app-settings-panel [establishmentId]="id()" />
+      }
+      @case ('stats') {
+        <app-stats-panel [establishmentId]="id()" />
+      }
+    }
+  </section>
+</div>
+
+<ng-template #card let-a>
+  <article class="card" [attr.data-status]="a.status">
+    <div class="top">
+      <h3>{{ a.clientName }}</h3>
+      <span class="status" [attr.data-tone]="tone(a.status)">{{ label(a.status) }}</span>
+    </div>
+    <p>
+      <strong>{{ when(a.startsAt) }}</strong> — {{ a.resourceName }}
+    </p>
+    <p class="meta">{{ summary(a) }}</p>
+    @if (a.clientPhone) {
+      <p class="meta">
+        Téléphone : <a class="link" [href]="'tel:' + a.clientPhone">{{ a.clientPhone }}</a>
+      </p>
+    }
+    @if (a.clientNote) {
+      <p class="meta">« {{ a.clientNote }} »</p>
+    }
+    @if (a.status === 'RescheduleProposed' && a.proposedStartsAt) {
+      <p class="meta">
+        Nouveau créneau proposé : {{ when(a.proposedStartsAt) }} (en attente de la réponse du
+        client)
+      </p>
+    }
+
+    @if (proposing() === a.id) {
+      <div class="propose">
+        <label
+          >Nouveau créneau
+          <input
+            type="datetime-local"
+            step="900"
+            [value]="proposalValue()"
+            (input)="proposalValue.set($any($event.target).value)"
+          />
+        </label>
+        <label
+          >Message (facultatif)
+          <input
+            type="text"
+            maxlength="200"
+            [value]="proposalComment()"
+            (input)="proposalComment.set($any($event.target).value)"
+          />
+        </label>
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          [disabled]="busy() || !proposalValue()"
+          (click)="sendProposal(a)"
+        >
+          Envoyer la proposition
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="proposing.set(null)">
+          Annuler
+        </button>
+      </div>
+    }
+
+    @if (a.servicePayment; as sp) {
+      <p class="meta">
+        Payé : {{ methodLabel(sp.method) }}{{ sp.reference ? ', réf. ' + sp.reference : '' }}
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          [disabled]="busy()"
+          (click)="markUnpaid(a)"
+        >
+          Annuler l'enregistrement
+        </button>
+      </p>
+    } @else if (a.status === 'Confirmed' || a.status === 'Completed') {
+      @if (payingId() === a.id) {
+        <div class="proposal">
+          <label
+            >Réglé par
+            <select [value]="payMethod()" (change)="payMethod.set($any($event.target).value)">
+              @for (m of payMethods(); track m.id) {
+                <option [value]="m.id">{{ m.label }}</option>
+              }
+            </select>
+          </label>
+          @if (payMethod() !== 'Cash') {
+            <label
+              >Référence de la transaction
+              <input
+                type="text"
+                maxlength="60"
+                [value]="payReference()"
+                (input)="payReference.set($any($event.target).value)"
+              />
+            </label>
+          }
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            [disabled]="busy() || (payMethod() !== 'Cash' && payReference().trim().length < 3)"
+            (click)="markPaid(a)"
+          >
+            Enregistrer le paiement
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="payingId.set(null)">
+            Annuler
+          </button>
+        </div>
+      }
+    }
+
+    <div class="actions">
+      @if (
+        !a.servicePayment &&
+        (a.status === 'Confirmed' || a.status === 'Completed') &&
+        payingId() !== a.id
+      ) {
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          [disabled]="busy()"
+          (click)="startPayment(a)"
+        >
+          Marquer payé
+        </button>
+      }
+      @if (a.status === 'Pending') {
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          [disabled]="busy()"
+          (click)="confirmRequest(a)"
+        >
+          Valider
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" [disabled]="busy()" (click)="reject(a)">
+          Refuser
+        </button>
+      }
+      @if (a.status === 'Pending' || a.status === 'Confirmed') {
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          [disabled]="busy()"
+          (click)="startProposal(a)"
+        >
+          Proposer un autre créneau
+        </button>
+      }
+      @if (a.status === 'Confirmed') {
+        <button type="button" class="btn btn-ghost btn-sm" [disabled]="busy()" (click)="cancel(a)">
+          Annuler
+        </button>
+        @if (hasStarted(a)) {
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            [disabled]="busy()"
+            (click)="noShow(a)"
+          >
+            Client absent
+          </button>
+        }
+      }
+      @if (canLateNoShow(a)) {
+        <button type="button" class="btn btn-ghost btn-sm" [disabled]="busy()" (click)="noShow(a)">
+          Client absent
+        </button>
+      }
+      @if (a.status === 'RescheduleProposed') {
+        <button type="button" class="btn btn-ghost btn-sm" [disabled]="busy()" (click)="cancel(a)">
+          Annuler le rendez-vous
+        </button>
+      }
+    </div>
+    @if (decision()?.id === a.id) {
+      <app-reason-form
+        [label]="
+          decision()?.action === 'reject'
+            ? 'Motif du refus (facultatif, transmis au client)'
+            : 'Motif de l’annulation (facultatif, transmis au client)'
+        "
+        [optional]="true"
+        [confirmLabel]="
+          decision()?.action === 'reject' ? 'Confirmer le refus' : 'Confirmer l’annulation'
+        "
+        [busy]="busy()"
+        (confirmed)="decide(a, $event)"
+        (cancelled)="decision.set(null)"
+      />
+    }
+  </article>
+</ng-template>

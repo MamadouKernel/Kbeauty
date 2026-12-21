@@ -1,0 +1,336 @@
+<div class="container page">
+  <a class="back" routerLink="/etablissements"
+    ><svg lucideArrowLeft aria-hidden="true"></svg>Retour aux résultats</a
+  >
+
+  @if (notFound()) {
+    <div class="state">
+      <h1>Établissement introuvable</h1>
+      <p>Cette fiche n'existe pas ou n'est plus visible.</p>
+      <a class="btn btn-primary" routerLink="/etablissements">Voir tous les établissements</a>
+    </div>
+  } @else if (details.error()) {
+    <div class="state" role="alert">
+      <p>Impossible de charger cette fiche pour le moment.</p>
+      <button type="button" class="btn btn-ghost" (click)="details.reload()">Réessayer</button>
+    </div>
+  } @else if (details.hasValue()) {
+    @let d = details.value();
+    <div class="cover">
+      @if (cover(); as url) {
+        <img [src]="url" width="1200" height="525" alt="" fetchpriority="high" />
+      }
+      <app-favorite-button class="heart" [establishmentId]="d.id" [name]="d.name" />
+    </div>
+
+    <header>
+      <h1>{{ d.name }}</h1>
+      <div class="meta">
+        <p class="verified"><svg lucideBadgeCheck aria-hidden="true"></svg>Établissement vérifié</p>
+        <button
+          type="button"
+          class="rating-link"
+          aria-label="Voir les avis"
+          (click)="select('avis')"
+        >
+          <app-star-rating [average]="d.rating" [count]="d.reviewCount" />
+        </button>
+        @if (openStatus(); as status) {
+          <span class="open" [attr.data-open]="status.open">{{ status.text }}</span>
+        }
+      </div>
+      <div class="chips">
+        @for (category of d.categories; track category.slug) {
+          <span class="chip">{{ category.name }}</span>
+        }
+      </div>
+      <p class="place">
+        <svg lucideMapPin aria-hidden="true"></svg>
+        @if (yangoUrl(); as yango) {
+          <a
+            class="place-link"
+            [href]="yango"
+            target="_blank"
+            rel="noopener noreferrer"
+            (click)="track('directions')"
+          >
+            {{ d.addressLine }} — {{ d.communeName }}, {{ d.cityName }}
+            <span class="visually-hidden">(ouvre Yango avec l'itinéraire)</span>
+          </a>
+        } @else {
+          <span>{{ d.addressLine }} — {{ d.communeName }}, {{ d.cityName }}</span>
+        }
+      </p>
+
+      <div class="actions">
+        <a class="btn btn-ghost" [href]="telHref()" (click)="track('call')">
+          <svg lucidePhone aria-hidden="true"></svg>
+          Appeler <span class="visually-hidden">{{ phoneDisplay() }}</span>
+        </a>
+        @if (yangoUrl(); as yango) {
+          <!-- Straight to Yango: on a phone the link opens the app with the shop already set as the destination. -->
+          <a
+            class="btn btn-ghost"
+            [href]="yango"
+            target="_blank"
+            rel="noopener noreferrer"
+            (click)="track('directions')"
+          >
+            <svg lucideNavigation aria-hidden="true"></svg>
+            S'y rendre avec Yango
+          </a>
+          <button type="button" class="btn btn-ghost" (click)="openDirections()">
+            Autres cartes
+          </button>
+        } @else {
+          <button type="button" class="btn btn-ghost" (click)="openDirections()">
+            <svg lucideNavigation aria-hidden="true"></svg>
+            S'y rendre
+          </button>
+        }
+        <button type="button" class="btn btn-ghost" (click)="share(d.name)">
+          <svg lucideShare2 aria-hidden="true"></svg>
+          {{ shared() ? 'Lien copié' : 'Partager' }}
+        </button>
+        <a class="btn btn-ghost btn-group" [routerLink]="['/etablissements', d.slug, 'groupe']">
+          Groupe ou événement
+        </a>
+        @if (d.bookingAvailable) {
+          <a
+            class="btn btn-primary btn-book"
+            [routerLink]="['/etablissements', d.slug, 'reserver']"
+          >
+            <svg lucideCalendarCheck aria-hidden="true"></svg>
+            Réserver
+          </a>
+        }
+      </div>
+      @if (loyalty.hasValue() && loyalty.value(); as card) {
+        <p class="loyalty">
+          <strong>Carte de fidélité :</strong> {{ card.pointsPer1000 }} points par tranche de 1 000
+          F dépensés ; à {{ card.rewardThreshold }} points, {{ card.rewardDescription }}.
+        </p>
+      }
+    </header>
+
+    <div class="tabs" role="tablist" aria-label="Informations sur l'établissement">
+      @for (t of tabs; track t.id) {
+        <button
+          type="button"
+          role="tab"
+          [id]="'tab-' + t.id"
+          [attr.aria-selected]="tab() === t.id"
+          [attr.aria-controls]="'panel-' + t.id"
+          [attr.tabindex]="tab() === t.id ? 0 : -1"
+          (click)="select(t.id)"
+          (keydown)="tabKey($event)"
+        >
+          {{ t.label }}
+          @if (t.id === 'avis' && d.reviewCount > 0) {
+            ({{ d.reviewCount }})
+          }
+        </button>
+      }
+    </div>
+
+    <div
+      class="panel"
+      role="tabpanel"
+      [id]="'panel-' + tab()"
+      [attr.aria-labelledby]="'tab-' + tab()"
+    >
+      @switch (tab()) {
+        @case ('prestations') {
+          <section class="card" aria-labelledby="services-title">
+            <h2 id="services-title">Prestations et tarifs</h2>
+            @if (hasFromPrices()) {
+              <p class="price-note">
+                « À partir de » : le prix final dépend de vos besoins (longueur, volume, options).
+                L'établissement vous le confirme avant la prestation.
+              </p>
+            }
+            @for (group of d.serviceGroups; track $index) {
+              @if (group.name) {
+                <h3>{{ group.name }}</h3>
+              }
+              @for (service of group.services; track service.id) {
+                <div class="service">
+                  <div>
+                    <strong>{{ service.name }}</strong>
+                    @if (service.package) {
+                      <span class="chip">Forfait</span>
+                    }
+                    @if (service.promoPercent && service.promoPercent > 0) {
+                      <span class="chip">Promo −{{ service.promoPercent }} %</span>
+                    }
+                    <small>{{ duration(service.durationMinutes) }}</small>
+                    @if (service.description) {
+                      <p
+                        class="desc"
+                        [class.clamped]="!expanded().has(service.id)"
+                        [id]="'desc-' + service.id"
+                      >
+                        {{ service.description }}
+                      </p>
+                      @if (service.description.length > DESCRIPTION_PREVIEW) {
+                        <button
+                          type="button"
+                          class="more"
+                          [attr.aria-expanded]="expanded().has(service.id)"
+                          [attr.aria-controls]="'desc-' + service.id"
+                          (click)="toggle(service.id)"
+                        >
+                          {{ expanded().has(service.id) ? 'Voir moins' : 'Voir plus' }}
+                        </button>
+                      }
+                    }
+                    @if ((service.promoPercent ?? 0) > 0 && service.promoEndsAt) {
+                      <small>Promotion jusqu'au {{ day(service.promoEndsAt) }}</small>
+                    }
+                    @if (service.package; as pack) {
+                      <small>
+                        Comprend :
+                        @for (part of pack.parts; track part.id) {
+                          {{ part.name }}{{ $last ? '' : ' + ' }}
+                        }
+                        @if (pack.separatePrice > (service.effectivePrice ?? service.price)) {
+                          · {{ price(pack.separatePrice, 'Fixed', service.currencyCode) }}
+                          séparément
+                        }
+                      </small>
+                    }
+                    @if (service.perks && service.perks.length > 0) {
+                      <small>Inclus : {{ service.perks.join(' · ') }}</small>
+                    }
+                  </div>
+                  <div class="end">
+                    <span class="price">
+                      @if (service.effectivePrice && service.effectivePrice < service.price) {
+                        <s class="was"
+                          ><span class="visually-hidden">Au lieu de </span
+                          >{{ price(service.price, 'Fixed', service.currencyCode) }}</s
+                        >
+                      }
+                      {{
+                        price(
+                          service.effectivePrice ?? service.price,
+                          service.priceType,
+                          service.currencyCode
+                        )
+                      }}</span
+                    >
+                    @if (d.bookingAvailable) {
+                      <a
+                        class="btn btn-ghost btn-sm"
+                        [routerLink]="['/etablissements', d.slug, 'reserver']"
+                        [queryParams]="{ prestation: service.id }"
+                      >
+                        Réserver<span class="visually-hidden"> {{ service.name }}</span>
+                      </a>
+                    }
+                  </div>
+                </div>
+              }
+            } @empty {
+              <p>Les prestations seront bientôt détaillées.</p>
+            }
+          </section>
+        }
+        @case ('realisations') {
+          @if (d.media.length > 0) {
+            <app-media-carousel [media]="d.media" />
+          } @else {
+            <div class="state"><p>Ce salon n'a pas encore publié de réalisations.</p></div>
+          }
+        }
+        @case ('avis') {
+          <app-reviews-section [slug]="d.slug" />
+        }
+        @case ('apropos') {
+          <div class="two">
+            <div class="stack">
+              <section class="card" aria-labelledby="about-title">
+                <h2 id="about-title">À propos</h2>
+                <p>{{ d.description }}</p>
+                <p><strong>Téléphone :</strong> {{ phoneDisplay() }}</p>
+              </section>
+
+              <section aria-label="Localisation">
+                <app-map-view
+                  [points]="[mapPoint(d)]"
+                  label="Localisation de l'établissement"
+                  style="--map-height: 18rem"
+                />
+              </section>
+            </div>
+
+            <div class="stack">
+              <section class="card">
+                <table>
+                  <caption>
+                    <svg lucideClock aria-hidden="true"></svg>
+                    Horaires
+                  </caption>
+                  <tbody>
+                    @for (row of hours(); track row.day) {
+                      <tr [class.today]="row.day === today">
+                        <th scope="row">{{ row.label }}</th>
+                        <td [class.closed]="row.ranges.length === 0">
+                          {{ row.ranges.length ? row.ranges.join(' · ') : 'Fermé' }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </section>
+
+              <section class="card" aria-labelledby="pay-title">
+                <h2 id="pay-title">Moyens de paiement</h2>
+                <p class="hint">Vous réglez directement auprès de l'établissement.</p>
+                <ul>
+                  @if (d.acceptedPayments.cash) {
+                    <li>Espèces, sur place</li>
+                  }
+                  @for (m of d.acceptedPayments.mobileMoney; track m.operator) {
+                    <li>
+                      <strong>{{ operatorLabel(m.operator) }}</strong> : {{ m.account }} ({{
+                        m.holderName
+                      }})
+                    </li>
+                  }
+                </ul>
+              </section>
+            </div>
+          </div>
+        }
+      }
+    </div>
+
+    <p-dialog
+      header="S'y rendre"
+      [visible]="directionsOpen()"
+      (visibleChange)="directionsOpen.set($event)"
+      [modal]="true"
+      [dismissableMask]="true"
+      [draggable]="false"
+      [style]="{ width: 'min(92vw, 24rem)' }"
+    >
+      <div class="directions">
+        <p>{{ d.addressLine }}, {{ d.communeName }}</p>
+        @for (option of directionsOptions(); track option.id) {
+          <a
+            class="btn btn-ghost"
+            [href]="option.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            (click)="track('directions')"
+          >
+            {{ option.label }}
+          </a>
+        }
+      </div>
+    </p-dialog>
+  } @else {
+    <div class="state" aria-busy="true"><p>Chargement de la fiche…</p></div>
+  }
+</div>
