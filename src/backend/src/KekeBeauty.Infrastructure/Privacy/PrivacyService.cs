@@ -243,6 +243,7 @@ public sealed class PrivacyService(KekeBeautyDbContext db, IPasswordHasher<User>
             .ExecuteUpdateAsync(set => set.SetProperty(a => a.ClientNote, (string?)null).SetProperty(a => a.ClientPhone, (string?)null), ct);
         await db.Favorites.Where(f => f.UserId == userId).ExecuteDeleteAsync(ct); // reviews stay, under the author name "Ancien client"
         await db.Notifications.Where(n => n.UserId == userId).ExecuteDeleteAsync(ct);
+        await db.OutboxMessages.Where(m => m.UserId == userId).ExecuteDeleteAsync(ct);
         await db.NotificationPreferences.Where(p => p.UserId == userId).ExecuteDeleteAsync(ct);
         await db.PushSubscriptions.Where(s => s.UserId == userId).ExecuteDeleteAsync(ct);
         await db.RefreshTokens.Where(t => t.UserId == userId).ExecuteDeleteAsync(ct);

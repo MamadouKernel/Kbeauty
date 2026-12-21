@@ -44,6 +44,25 @@ public sealed class Notification : Entity
     public DateTimeOffset? ReadAt { get; set; }
 }
 
+/// <summary>
+/// A message for the channels outside the application (push, e-mail, WhatsApp, SMS), kept until it has been handled: a crash or
+/// a restart does not lose it. It is saved with the in-app notification and deleted once handled.
+/// </summary>
+public sealed class OutboxMessage : Entity
+{
+    public required Guid UserId { get; init; }
+
+    /// <summary>The message, as JSON.</summary>
+    public required string Payload { get; init; }
+
+    public required DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>Set while a server handles it; once past, another may take it over.</summary>
+    public DateTimeOffset? LockedUntil { get; set; }
+
+    public int Attempts { get; set; }
+}
+
 /// <summary>A browser or installed web app that agreed to receive Web Push notifications for a user.</summary>
 public sealed class PushSubscription : Entity
 {

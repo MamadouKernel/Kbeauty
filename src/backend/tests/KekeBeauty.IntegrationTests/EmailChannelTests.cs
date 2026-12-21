@@ -56,6 +56,41 @@ public sealed class EmailChannelTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task A_message_left_waiting_by_a_crash_is_sent_after_the_restart_and_only_once()
+    {
+        await ResetChannelsAsync();
+        using var user = await TestAccounts.ClientAsync(api);
+        await NotifyAsync(user.UserId);
+        await using var scope = api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<KekeBeautyDbContext>();
+        (await db.OutboxMessages.AnyAsync(m => m.UserId == user.UserId)).Should().BeFalse("a sent message leaves nothing waiting");
+
+        // What a crash leaves behind: the message saved with the in-app notification, but never handled.
+        var title = $"Rendez-vous oublié {Guid.NewGuid():N}";
+        var now = api.Clock.GetUtcNow();
+        db.OutboxMessages.Add(new OutboxMessage
+        {
+            UserId = user.UserId,
+            CreatedAt = now,
+            Payload = NotificationQueue.Serialize(new OutgoingNotification(user.UserId, "appointment.confirmed", title, "Corps", null, null, false, now)),
+        });
+        await db.SaveChangesAsync();
+        var queue = api.Services.GetRequiredService<NotificationQueue>();
+
+        await queue.RecoverAsync(db, CancellationToken.None);
+        await api.MessagesLeftAsync();
+        Sent(user.Email, title).Should().BeEmpty("a fresh message may still be on its way from memory");
+
+        api.Clock.Advance(NotificationQueue.Grace + TimeSpan.FromSeconds(1));
+        (await queue.RecoverAsync(db, CancellationToken.None)).Should().BeGreaterThan(0);
+        await queue.RecoverAsync(db, CancellationToken.None); // picked up twice, as two servers would
+        await api.MessagesLeftAsync();
+
+        Sent(user.Email, title).Should().ContainSingle();
+        (await db.OutboxMessages.AnyAsync(m => m.UserId == user.UserId)).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Nothing_is_sent_to_someone_who_opted_out_nor_when_the_admins_switch_e_mail_off()
     {
         await ResetChannelsAsync();

@@ -68,6 +68,13 @@ public sealed class NotificationService(
             SentAt = now,
         };
         db.Notifications.Add(inApp);
+        var outbox = new OutboxMessage
+        {
+            UserId = userId,
+            Payload = NotificationQueue.Serialize(new OutgoingNotification(userId, templateCode, title, body, phone, variables, isReminder, now)),
+            CreatedAt = now,
+        };
+        db.OutboxMessages.Add(outbox);
         await db.SaveChangesAsync(ct);
 
         try
@@ -79,7 +86,7 @@ public sealed class NotificationService(
             logger.LogWarning(ex, "Live notification push failed for {TemplateCode}", templateCode);
         }
 
-        queue.Enqueue(new OutgoingNotification(userId, templateCode, title, body, phone, variables, isReminder, now));
+        queue.Enqueue(outbox.Id);
     }
 
     /// <summary>The channels outside the application. Called by <see cref="NotificationQueue"/>, never within a request.</summary>

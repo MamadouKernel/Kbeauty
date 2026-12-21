@@ -119,6 +119,7 @@ public static class DependencyInjection
         services.AddScoped<NotificationService>();
         services.AddSingleton<NotificationQueue>();
         services.AddHostedService(provider => provider.GetRequiredService<NotificationQueue>());
+        services.AddHostedService<NotificationOutboxMaintenance>();
         services.AddScoped<KekeBeauty.Infrastructure.Notifications.ChannelService>();
         services.AddSingleton<ReminderMaintenance>();
         services.AddHostedService(provider => provider.GetRequiredService<ReminderMaintenance>());

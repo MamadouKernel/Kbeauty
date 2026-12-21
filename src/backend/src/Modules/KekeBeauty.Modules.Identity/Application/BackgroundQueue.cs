@@ -6,7 +6,8 @@ using Microsoft.Extensions.Logging;
 namespace KekeBeauty.Modules.Identity.Application;
 
 /// <summary>Work done after the answer has left, so nobody waits for a mail relay or another outside service.</summary>
-// ponytail: in memory, so a crash loses what is still waiting; use a table if that ever matters.
+// ponytail: in memory, so a crash loses what is still waiting. NotificationQueue keeps its messages in a table and only passes ids
+// here; PasswordResetQueue does not (the person sees no mail and asks again).
 public abstract class BackgroundQueue<T>(IServiceScopeFactory scopes, ILogger logger, int capacity, int parallelism) : BackgroundService
 {
     private readonly Channel<T> _items = Channel.CreateBounded<T>(capacity);
